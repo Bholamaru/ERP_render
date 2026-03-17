@@ -429,7 +429,7 @@ class  WorkCenterTypeGroup_Serializer(serializers.ModelSerializer):
 class  Cycle_Time_Master_Serializer(serializers.ModelSerializer):
     class Meta:
         model =  Cycle_Time_Master_Model                                                                                                                                                                                                                                                                                                                                                                                         
-        fields = ['id', 'Plant', 'PartCode', 'MachineType', 'Machine', 'OPTime', 'Load_Unload_Time', 'MO_Time', 'Total_Time', 'Time_in_Minutes']
+        fields = ['id', 'part_no','part_desc','part_code','Plant', 'PartCode', 'MachineType', 'Machine', 'OPTime', 'Load_Unload_Time', 'MO_Time', 'Total_Time', 'Time_in_Minutes']
 
 # Shift Master
 class  Shift_Master_Serializer(serializers.ModelSerializer):

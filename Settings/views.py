@@ -259,7 +259,7 @@ def login_user(request):
             # Handle Store pages
         if page_name in ["Store", "Gate Inward Entry", "Pending ASN List", "New MRN", "Purchase GRN", "Subcon GRN", "57F4 Inward Challan", "JobWork Inward Challan", "Vendor Scrap Inward", 
                              "Material Issue Challan", "Material Issue Gernal", "Stock Transaction", "Opening Stock", "FG Movement", "RM Stock Transaction", "Stock Transfer", "Delivery Challan", 
-                             "DC GRN", "Store Report", "GRN List", "MRN List", "Inward 57F4 Challan List", "Material Issue Challan List", "General Material Issue Challan List", "Deliver Challan List", "DC GRN List", "Indent List", "Indent Status", "Stock Report", "WIP Stock Report", "RM Stock Report", "Consumable Stock Report", "FG Stock Report"]:
+                             "DC GRN", "Store Report", "GRN List", "MRN List", "Inward 57F4 Challan List", "Material Issue Challan List", "General Material Issue Challan List", "Deliver Challan List", "DC GRN List", "Indent List","Newindent" ,"Indent Status", "Stock Report", "WIP Stock Report", "RM Stock Report", "Consumable Stock Report", "FG Stock Report"]:
                 permissions["Store"].add(page_name)
 
             # Handle Production pages (just add "Report" normally)

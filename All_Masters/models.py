@@ -610,6 +610,9 @@ class WorkCenterTypeGroup_Model(models.Model):
 
 # Cycle Time Master
 class Cycle_Time_Master_Model(models.Model):
+    part_no=models.CharField(max_length=200,blank=True,null=True)
+    part_desc=models.CharField(max_length=200,blank=True,null=True)
+    part_code=models.CharField(max_length=200,blank=True,null=True)
     Plant = models.CharField(max_length=50, blank=True, null=True)
     PartCode = models.CharField(max_length=50, blank=True, null=True)
     MachineType = models.CharField(max_length=50, blank=True, null=True)

@@ -4100,29 +4100,6 @@ class GenerateJobworkInwardChallanNumber(APIView):
 
 
 
-# def generate_jobwork_inward_challan_pdf(request, pk):
-    
-#     challan = get_object_or_404(JobworkInwardChallan, pk=pk)
-    
-#     items = JobworkInwardChallanTable.objects.filter(
-#         JobworkInwardChallanDetail=challan
-#     )
-
-#     template = get_template('jobwork_inward_challan.html')
-    
-#     html_content = template.render({
-#         'challan': challan,
-#         'items': items,
-#     })
-
-#     pdf_file = HTML(string=html_content).write_pdf()
-
-#     response = HttpResponse(pdf_file, content_type='application/pdf')
-#     response['Content-Disposition'] = (
-#         f'inline; filename="JobworkInwardChallan_{challan.NO or pk}.pdf"'
-#     )
-
-#     return response
 
 
 def generate_jobwork_inward_challan_pdf(request, pk):

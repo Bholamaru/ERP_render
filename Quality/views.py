@@ -280,3 +280,55 @@ class GenrateInwardTestqcno(APIView):
             return Response({"qc_no":qc_no},status=status.HTTP_200_OK)
         except ValueError as e:
             return Response({"error": str(e)},status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+
+
+
+
+
+
+import re
+from rest_framework import generics
+from rest_framework.response import Response
+from Store.models import InwardChallan2
+from All_Masters.models import BOMItem
+from Store.serializers import InwardChallanSerializer
+
+
+class FilteredInwardChallanAPI(generics.ListAPIView):
+    serializer_class = InwardChallanSerializer
+
+    def get_queryset(self):
+        inward_qs = InwardChallan2.objects.all()
+        filtered_ids = []
+
+        for inward in inward_qs:
+            challan_items = inward.InwardChallanTable.all()
+
+            for item in challan_items:
+                desc = item.ItemDescription or ""
+
+                # 🔍 Extract OP number (e.g., OP:20)
+                match = re.search(r'Op:\s*OP:(\d+)', desc)
+                if match:
+                    op_no = match.group(1)
+
+                    # 🔍 Get Item (based on your logic, adjust if needed)
+                    # Example: match using part code from description
+                    part_match = re.search(r'Part:\s*(\w+)', desc)
+                    if part_match:
+                        part_code = part_match.group(1)
+
+                        # Find BOM items
+                        bom_items = BOMItem.objects.filter(
+                            item__part_no=part_code,
+                            OPNo=op_no
+                        )
+
+                        for bom in bom_items:
+                            if str(bom.QC).lower() in ["1", "yes"]:
+                                filtered_ids.append(inward.id)
+                                break
+
+        return InwardChallan2.objects.filter(id__in=filtered_ids)

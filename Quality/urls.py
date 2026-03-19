@@ -21,4 +21,7 @@ urlpatterns = [
     path('sales-qc-number/', GenerateUniqueQcNumber.as_view(), name='generate_qc_no-for-sales-return-qc'),    
     path('subcon-qc-number/',GenrateSubconQcNo.as_view(), name='subcon-jobwork-qc-no-genrate'),
     path('inwardtest-qc-number/',GenrateInwardTestqcno.as_view(),name='InwardTest-genrate-qc-no'),
+
+    path('inward-pending-qc/', FilteredInwardChallanAPI.as_view(), name='bom-QC-y/n-inwardchallan-data'),
+
 ]

@@ -106,6 +106,9 @@ class SubconJobworkQCInfo(models.Model):
     lab_mill_tc_name =models.CharField(max_length=200,blank=True,null=True)
     lab_mill_tc_date =models.DateField(blank=True,null=True)
     remark = models.TextField(max_length=250,blank=True,null=True)
+    grn_57F4_no= models.CharField(max_length=250,blank=True,null=True)
+    grn_57F4_date = models.DateField(blank=True,null=True)
+    vendor=models.CharField(max_length=250,blank=True,null=True)
     def __str__(self):
         return f"QC - {self.qc}"
 

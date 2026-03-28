@@ -1271,9 +1271,16 @@ def generate_inwardchallan_pdf(request, pk):
     print("Inward challan table items:")
     for item in table_items:
         print(f"  Item: {item}")
-        item_code = item.get('ItemDescription')  # or whatever field contains the item code
-        if item_code:
-            inward_item_codes.append(item_code)
+        # item_code = item.get('ItemDescription') 
+        full_desc = item.get('ItemDescription', '')
+
+        desc_part = None
+        if "Desc:" in full_desc:
+            clean_desc = full_desc.split("Desc:")[-1].strip()
+        else:
+            clean_desc = full_desc
+        
+        item['clean_description'] = clean_desc 
     
     print(f"Inward challan item codes: {inward_item_codes}")
     
@@ -1332,6 +1339,8 @@ def generate_inwardchallan_pdf(request, pk):
     response = HttpResponse(pdf_file, content_type='application/pdf')
     response['Content-Disposition'] = f'inline; filename="inwardchallan_{pk}.pdf"'
     return response
+
+
 
 
 

@@ -108,7 +108,9 @@
                 <tr>
                     <td>{{ forloop.counter }}</td>
                     <td>{{ gst.ItemCode }}</td>
-                    <td>{{ table.ItemDescription }}</td>
+                    <!-- <td>{{ table.ItemDescription }}</td> -->
+                     <td>{{ table.clean_description }}</td>
+
                     <td>{{ heat_no }}</td>
                     <!-- <td>{{ challan.TotalQtyNo }} Nos<br>{{ challan.TotalQtyKg }} KG</td>-->
                     <td>{{ table.InQtyNOS }} Nos<br>{{ table.InQtyKg }} KG</td>

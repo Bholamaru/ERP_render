@@ -677,7 +677,7 @@ from .models import JobworkInwardChallan, JobworkInwardChallanTable
 class JobworkInwardChallanTableSerializer(serializers.ModelSerializer):
     class Meta:
         model = JobworkInwardChallanTable
-        fields = ['ItemCode', 'Operation', 'ChallanQty', 'GRNQty', 'MaterialRate', 'HeatNo', 'CustHeatNo', 'ParticularNatureOfProcess']
+        fields = ['ItemCode', 'Operation', 'ChallanQty', 'GRNQty', 'MaterialRate', 'HeatNo', 'CustHeatNo', 'ParticularNatureOfProcess','FGPartCode']
 
 class JobworkInwardChallanSerializer(serializers.ModelSerializer):
     JobworkInwardChallanTable = JobworkInwardChallanTableSerializer(many=True)

@@ -916,7 +916,7 @@ class BOMItem(models.Model):
     QtyKg = models.CharField(max_length=50, blank=True, null=True)
     ScrapCode = models.CharField(max_length=50, blank=True, null=True)
     ScracpQty = models.CharField(max_length=50, blank=True, null=True)
-    QC = models.CharField(max_length=50, blank=True, null=True)
+    QC = models.BooleanField(blank=True, null=True)
     AssProd = models.CharField(max_length=50, blank=True, null=True)
     ProdQty = models.CharField(max_length=50, blank=True, null=True)
     WipWt = models.CharField(max_length=50, blank=True, null=True)

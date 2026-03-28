@@ -604,7 +604,7 @@ class JobworkInwardChallan(models.Model):
     Customer = models.CharField(max_length=255, blank=True, null=True)
     SelectItem = models.CharField(max_length=255, blank=True, null=True)
     ItemCode = models.CharField(max_length=255, blank=True, null=True)
-    FGPartCode = models.CharField(max_length=255, blank=True, null=True)
+    # FGPartCode = models.CharField(max_length=255, blank=True, null=True)
     ChallanQty = models.CharField(max_length=255, blank=True, null=True)
     GRNQty = models.CharField(max_length=255, blank=True, null=True)
     MaterialRate = models.CharField(max_length=255, blank=True, null=True)
@@ -648,6 +648,8 @@ class JobworkInwardChallanTable(models.Model):
     HeatNo = models.CharField(max_length=255, blank=True, null=True)
     CustHeatNo = models.CharField(max_length=255, blank=True, null=True)
     ParticularNatureOfProcess = models.CharField(max_length=255, blank=True, null=True)
+    FGPartCode = models.CharField(max_length=255, blank=True, null=True)
+
 
     def __str__(self):
         return self.ItemCode 

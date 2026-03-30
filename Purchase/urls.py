@@ -77,4 +77,5 @@ urlpatterns = router.urls + [
 
     path('purchase-po/delete/<int:po_id>/', PurchasePODeleteAPI.as_view(), name='purchasepo-delete'),
     path("jobwork/delete/<int:po_id>/", NewjobworkDeleteAPI.as_view() , name="jobwork-purchase-delete"),
+    path('generate-po-pdf/<str:po_no>/', generate_po_pdf_pono, name='generate_po_pdf'),
 ]

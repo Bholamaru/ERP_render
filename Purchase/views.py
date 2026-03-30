@@ -2333,3 +2333,77 @@ class NewjobworkDeleteAPI(APIView):
             status=status.HTTP_200_OK
         )
     
+
+# def generate_po_pdf_with_pono(request, po_no):
+#     po = get_object_or_404(NewJobWorkPoInfo, PoNo=po_no)
+
+#     item_details = list(po.Item_Detail_Enter.all().order_by('id'))
+#     gst_details = list(po.Gst_Details.all().order_by('id'))
+#     schedule_lines = po.Schedule_Line.all()
+#     ship_to_addresses = po.Ship_To_Add.all()
+
+#     def safe_float(value):
+#         try:
+#             return float(value)
+#         except:
+#             return 0
+
+#     # Calculate total per item
+#     for item in item_details:
+#         qty = safe_float(item.Qty)
+#         rate = safe_float(item.Rate)
+#         item.total_amount = qty * rate
+
+#     combined_details = list(zip(item_details, gst_details))
+
+#     template = get_template('new_job_work_po_pdf.html')
+
+#     html = template.render({
+#         'po': po,
+#         'combined_details': combined_details,
+#         'schedule_lines': schedule_lines,
+#         'ship_to_addresses': ship_to_addresses,
+#     })
+
+#     pdf_file = HTML(string=html).write_pdf()
+
+#     response = HttpResponse(pdf_file, content_type='application/pdf')
+#     response['Content-Disposition'] = f'inline; filename="PO_{po_no}.pdf"'
+
+#     return response
+
+def generate_po_pdf_pono(request, po_no):
+    po = get_object_or_404(NewJobWorkPoInfo, PoNo=po_no)
+
+    item_details = list(po.Item_Detail_Enter.all())
+    gst_details = list(po.Gst_Details.all())
+    schedule_lines = po.Schedule_Line.all()
+    ship_to_addresses = po.Ship_To_Add.all()
+
+    combined_details = zip(item_details, gst_details)
+
+    for item in item_details:
+        try:
+            qty = float(item.Qty or 0)
+            rate = float(item.Rate or 0)
+            item.total_amount = qty * rate
+        except ValueError:
+            item.total_amount = 0
+
+    template = get_template('new_job_work_po_pdf.html')
+
+    html = template.render({
+        'po': po,
+        'item_details': item_details,
+        'gst_details': gst_details,
+        'schedule_lines': schedule_lines,
+        'ship_to_addresses': ship_to_addresses,
+        'combined_details': combined_details,
+    })
+
+    pdf_file = HTML(string=html).write_pdf()
+
+    response = HttpResponse(pdf_file, content_type='application/pdf')
+    response['Content-Disposition'] = f'inline; filename="PO_{po_no}.pdf"'
+
+    return response

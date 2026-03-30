@@ -1018,370 +1018,159 @@ class ItemHeatQtyView(APIView):
     
 
  
-"""
+
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
 from .models import ProductionEntry
 from collections import defaultdict
+# def safe_float(value):
+#     try:
+#         return float(value)
+#     except:
+#         return 0
+# class ProductionGroupedByOperation(APIView):
+#     def get(self, request):
+#         item = request.query_params.get("item")
+#         operation = request.query_params.get("operation")
+#         prod_no = request.query_params.get("prod_no")
+#         entries = ProductionEntry.objects.all()
+
+#         if item:
+#             entries = entries.filter(item=item)
+
+#         if operation:
+#              entries = entries.filter(operation=operation)
+
+#         if prod_no:
+#              entries = entries.filter(Prod_no=prod_no)
+
+#         result = {}
+
+#         for e in entries:
+#             opno = e.operation
+
+#             # extract only first part before '|'
+#             lot = (e.lot_no or "").split("|")[0]
+
+#             qty = safe_float(e.prod_qty or 0)
+
+#             if opno not in result:
+#                 result[opno] = defaultdict(float)
+
+#             result[opno][lot] += qty
+
+#         # Convert to final JSON format
+
+#         final_output = {
+#             op: [{"lot_no": lot, "prod_qty": qty}]
+#             for op, lots in result.items()
+#             for lot, qty in lots.items()
+#         }
+
+#         return Response(result, status=status.HTTP_200_OK)
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from collections import defaultdict
+
+from .models import ProductionEntry
+from Store.models import *
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from collections import defaultdict
+
+
+
+
 def safe_float(value):
     try:
         return float(value)
     except:
         return 0
+
+
 class ProductionGroupedByOperation(APIView):
     def get(self, request):
         item = request.query_params.get("item")
         operation = request.query_params.get("operation")
         prod_no = request.query_params.get("prod_no")
+
         entries = ProductionEntry.objects.all()
 
         if item:
             entries = entries.filter(item=item)
 
         if operation:
-             entries = entries.filter(operation=operation)
+            entries = entries.filter(operation=operation)
 
         if prod_no:
-             entries = entries.filter(Prod_no=prod_no)
+            entries = entries.filter(Prod_no=prod_no)
 
+        # -------------------------------
+        # STEP 1: Production Data
+        # -------------------------------
         result = {}
 
         for e in entries:
-            opno = e.operation
+            opno = (e.operation or "").strip()
 
-            # extract only first part before '|'
-            lot = (e.lot_no or "").split("|")[0]
+            # lot = HeatNo जैसा use कर रहे
+            lot = (e.lot_no or "").split("|")[0].strip()
 
-            qty = safe_float(e.prod_qty or 0)
+            qty = safe_float(e.prod_qty)
 
             if opno not in result:
                 result[opno] = defaultdict(float)
 
             result[opno][lot] += qty
 
-        # Convert to final JSON format
+        # -------------------------------
+        # STEP 2: Jobwork Data Merge
+        # -------------------------------
+        jobworks = JobworkInwardChallan.objects.all()
 
-        final_output = {
-            op: [{"lot_no": lot, "prod_qty": qty}]
-            for op, lots in result.items()
-            for lot, qty in lots.items()
-        }
+        if item:
+            jobworks = jobworks.filter(ItemCode=item)
 
+        for jw in jobworks:
+            fg = jw.FGPartCode or ""
+
+            parts = [p.strip() for p in fg.split("|")]
+
+            if len(parts) < 2:
+                continue
+
+            # match format with production
+            op_match = f"{parts[0]}|{parts[1]}"
+
+            heat_no = (jw.HeatNo or "").strip() or "N/A"
+            grn_qty = safe_float(jw.GRNQty)
+
+            # agar operation production me hai
+            if op_match in result:
+
+                # 🔥 CASE 1: HeatNo already exist
+                if heat_no in result[op_match]:
+                    result[op_match][heat_no] += grn_qty
+
+                # 🔥 CASE 2: new HeatNo
+                else:
+                    result[op_match][heat_no] = grn_qty
+
+            else:
+                # 🔥 CASE 3: new operation
+                result[op_match] = defaultdict(float)
+                result[op_match][heat_no] = grn_qty
+
+        # -------------------------------
+        # FINAL RESPONSE
+        # -------------------------------
         return Response(result, status=status.HTTP_200_OK)
-
-
-"""
-
-from collections import defaultdict
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-import re
-from Quality.models import SubconJobworkQCInfo
-
-
-
-# def safe_float(value):
-#     try:
-#         return float(value)
-#     except:
-#         return 0
-
-
-# class ProductionGroupedByOperation(APIView):
-#     def get(self, request):
-#         item_filter = request.query_params.get("item")
-#         operation_filter = request.query_params.get("operation")
-#         prod_no = request.query_params.get("prod_no")
-
-#         entries = ProductionEntry.objects.all()
-
-#         if item_filter:
-#             entries = entries.filter(item=item_filter)
-
-#         if operation_filter:
-#             entries = entries.filter(operation=operation_filter)
-
-#         if prod_no:
-#             entries = entries.filter(Prod_no=prod_no)
-
-#         result = defaultdict(lambda: defaultdict(float))
-
-#         # =========================
-#         # STEP 1: Production Data
-#         # =========================
-#         for e in entries:
-#             opno = e.operation
-#             key = f"{opno}|{(e.item or '').split('|')[0]}"  # same format जैसा पहले था
-
-#             lot = (e.lot_no or "").split("|")[0]
-#             qty = safe_float(e.prod_qty)
-
-#             result[key][lot] += qty
-
-#         # =========================
-#         # STEP 2: Subcon Data Add
-#         # =========================
-#         subcon_qs = SubconJobworkQCInfo.objects.all()
-
-#         for s in subcon_qs:
-#             heat_no = (s.heat_no or "").strip()
-#             ok_qty = safe_float(s.ok_qty)
-
-#             # OP निकालो
-#             op_match = re.search(r'OP:(\d+)', s.item or "")
-#             if not op_match:
-#                 continue
-
-#             opno = op_match.group(1)
-
-#             # item base (OP से पहले वाला)
-#             item_base = (s.item or "").split("|")[0]
-
-#             key = f"{opno}|{item_base}"
-
-#             if heat_no:
-#                 result[key][heat_no] += ok_qty
-
-#         # =========================
-#         # FINAL OUTPUT (same format)
-#         # =========================
-#         final_output = {
-#             key: dict(lots)
-#             for key, lots in result.items()
-#         }
-
-#         return Response(final_output, status=status.HTTP_200_OK)
-
-
-"""
-from collections import defaultdict
-import re
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-
-# =========================
-# SAFE FLOAT
-# =========================
-def safe_float(value):
-    try:
-        return float(value)
-    except:
-        return 0
-
-
-# =========================
-# ITEM BASE EXTRACT (IMPORTANT)
-# =========================
-def get_item_base(item):
-    if not item:
-        return ""
-
-    # पहले "|" से split
-    item = item.split("|")[0]
-
-    # फिर "-" से split करके first part लो
-    return item.split("-")[0].strip()
-
-
-# =========================
-# MAIN API
-# =========================
-class ProductionGroupedByOperation(APIView):
-
-    def get(self, request):
-        item_filter = request.query_params.get("item")
-        operation_filter = request.query_params.get("operation")
-        prod_no = request.query_params.get("prod_no")
-
-        result = defaultdict(lambda: defaultdict(float))
-
-        # =========================
-        # STEP 1: Production Data
-        # =========================
-        entries = ProductionEntry.objects.all()
-
-        if item_filter:
-            entries = entries.filter(item__icontains=item_filter)
-
-        if operation_filter:
-            entries = entries.filter(operation=operation_filter)
-
-        if prod_no:
-            entries = entries.filter(Prod_no=prod_no)
-
-        for e in entries:
-            opno = e.operation
-            item_base = get_item_base(e.item)
-
-            key = f"{opno}|{item_base}"
-
-            lot = (e.lot_no or "").split("|")[0]
-            qty = safe_float(e.prod_qty)
-
-            if lot:
-                result[key][lot] += qty
-
-        # =========================
-        # STEP 2: Subcon Data
-        # =========================
-        subcon_qs = SubconJobworkQCInfo.objects.all()
-
-        # 🔥 SAME FILTER AS PRODUCTION
-        if item_filter:
-            subcon_qs = subcon_qs.filter(item__icontains=item_filter)
-
-        for s in subcon_qs:
-            heat_no = (s.heat_no or "").strip()
-            ok_qty = safe_float(s.ok_qty)
-
-            if not s.item:
-                continue
-
-            # OP निकालो
-            op_match = re.search(r'OP:(\d+)', s.item)
-            if not op_match:
-                continue
-
-            opno = op_match.group(1)
-
-            # 🔥 SAME ITEM BASE LOGIC
-            item_base = get_item_base(s.item)
-
-            key = f"{opno}|{item_base}"
-
-            if heat_no:
-                result[key][heat_no] += ok_qty
-
-        # =========================
-        # FINAL OUTPUT
-        # =========================
-        final_output = {
-            key: dict(lots)
-            for key, lots in result.items()
-        }
-
-        return Response(final_output, status=status.HTTP_200_OK)
-
-
-"""
-
-
-from collections import defaultdict
-import re
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-
-
-def safe_float(value):
-    try:
-        return float(value)
-    except:
-        return 0
-
-
-def get_item_base(item):
-    if not item:
-        return ""
-
-    item = item.split("|")[0]
-
-    match = re.search(r'(FGFG\d+)', item)
-    if match:
-        return match.group(1)
-
-    return item.strip()
-
-
-class ProductionGroupedByOperation(APIView):
-
-    def get(self, request):
-        item_filter = request.query_params.get("item")
-        operation_filter = request.query_params.get("operation")
-        prod_no = request.query_params.get("prod_no")
-
-        # 🔥 main result (grouped by base)
-        temp_result = defaultdict(lambda: defaultdict(float))
-
-        # 🔥 final key mapping
-        base_key_map = {}
-
-        # =========================
-        # PRODUCTION
-        # =========================
-        entries = ProductionEntry.objects.all()
-
-        if item_filter:
-            entries = entries.filter(item__icontains=item_filter)
-
-        if operation_filter:
-            entries = entries.filter(operation=operation_filter)
-
-        if prod_no:
-            entries = entries.filter(Prod_no=prod_no)
-
-        for e in entries:
-            opno = e.operation
-            item_base = get_item_base(e.item)
-
-            base_key = f"{opno}|{item_base}"
-
-            # 🔥 ORIGINAL KEY SAVE (first one wins)
-            original_key = f"{opno}|{(e.item or '').split('|')[0]}"
-            if base_key not in base_key_map:
-                base_key_map[base_key] = original_key
-
-            lot = (e.lot_no or "").split("|")[0]
-            qty = safe_float(e.prod_qty)
-
-            if lot:
-                temp_result[base_key][lot] += qty
-
-        # =========================
-        # SUBCON
-        # =========================
-        subcon_qs = SubconJobworkQCInfo.objects.all()
-
-        if item_filter:
-            subcon_qs = subcon_qs.filter(item__icontains=item_filter)
-
-        for s in subcon_qs:
-            heat_no = (s.heat_no or "").strip()
-            ok_qty = safe_float(s.ok_qty)
-
-            if not s.item:
-                continue
-
-            op_match = re.search(r'OP:(\d+)', s.item)
-            if not op_match:
-                continue
-
-            opno = op_match.group(1)
-
-            item_base = get_item_base(s.item)
-            base_key = f"{opno}|{item_base}"
-
-            # 🔥 अगर production में key नहीं मिला तो subcon से ले लो
-            if base_key not in base_key_map:
-                raw_item = (s.item or "").split("|")[0]
-                base_key_map[base_key] = f"{opno}|{raw_item}"
-
-            if heat_no:
-                temp_result[base_key][heat_no] += ok_qty
-
-        # =========================
-        # FINAL OUTPUT (original key)
-        # =========================
-        final_output = {}
-
-        for base_key, lots in temp_result.items():
-            final_key = base_key_map.get(base_key, base_key)
-            final_output[final_key] = dict(lots)
-
-        return Response(final_output, status=status.HTTP_200_OK)
+    

@@ -56,4 +56,5 @@ urlpatterns = [
     path('item-heatqty/', ItemHeatQtyView.as_view(), name='item-heatqty-by-materia_issue'),
 
     path('item/op/heatqty/', ProductionGroupedByOperation.as_view(), name='op-wise-heatno-prodqty'),
+    path('combo-op/',ProductionGroupedByOperation.as_view(), name='combo-add')
 ]

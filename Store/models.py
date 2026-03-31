@@ -572,6 +572,7 @@ class InwardChallanTable(models.Model):
     InQtyNOS = models.CharField(max_length=255, blank=True, null=True)
     InQtyKg = models.CharField(max_length=255, blank=True, null=True)
     JwRate = models.CharField(max_length=255, blank=True, null=True)
+    heat_no = models.CharField(max_length=50,blank=True,null=True)
 
     def __str__(self):
         return str(self.OutNo) if self.OutNo else f"InwardChallan {self.id}"

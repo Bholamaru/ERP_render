@@ -296,39 +296,77 @@ from All_Masters.models import BOMItem
 from Store.serializers import InwardChallanSerializer
 
 
+# class FilteredInwardChallanAPI(generics.ListAPIView):
+#     serializer_class = InwardChallanSerializer
+
+#     def get_queryset(self):
+#         inward_qs = InwardChallan2.objects.all()
+#         filtered_ids = []
+
+#         for inward in inward_qs:
+#             challan_items = inward.InwardChallanTable.all()
+
+#             for item in challan_items:
+#                 desc = item.ItemDescription or ""
+
+#                 # 🔍 Extract OP number (e.g., OP:20)
+#                 match = re.search(r'Op:\s*OP:(\d+)', desc)
+#                 if match:
+#                     op_no = match.group(1)
+
+#                     # 🔍 Get Item (based on your logic, adjust if needed)
+#                     # Example: match using part code from description
+#                     part_match = re.search(r'Part:\s*(\w+)', desc)
+#                     if part_match:
+#                         part_code = part_match.group(1)
+
+#                         # Find BOM items
+#                         bom_items = BOMItem.objects.filter(
+#                             item__part_no=part_code,
+#                             OPNo=op_no,
+#                              QC=True  
+#                         )
+
+#                         # for bom in bom_items:
+#                         #     if str(bom.QC).lower() in ["1", "Yes"]:
+#                         #         filtered_ids.append(inward.id)
+#                         #         break
+#                         if bom_items.exists():
+#                             filtered_ids.append(inward.id)
+#                             break
+
+#         return InwardChallan2.objects.filter(id__in=filtered_ids)
+
 class FilteredInwardChallanAPI(generics.ListAPIView):
     serializer_class = InwardChallanSerializer
 
     def get_queryset(self):
-        inward_qs = InwardChallan2.objects.all()
-        filtered_ids = []
+        inward_qs = InwardChallan2.objects.prefetch_related("InwardChallanTable")
+        filtered_ids = set()
 
         for inward in inward_qs:
-            challan_items = inward.InwardChallanTable.all()
-
-            for item in challan_items:
+            for item in inward.InwardChallanTable.all():
                 desc = item.ItemDescription or ""
 
-                # 🔍 Extract OP number (e.g., OP:20)
-                match = re.search(r'Op:\s*OP:(\d+)', desc)
-                if match:
-                    op_no = match.group(1)
+                # Extract OP number
+                match = re.search(r'OP:(\d+)', desc)
+                if not match:
+                    continue
+                op_no = match.group(1)
 
-                    # 🔍 Get Item (based on your logic, adjust if needed)
-                    # Example: match using part code from description
-                    part_match = re.search(r'Part:\s*(\w+)', desc)
-                    if part_match:
-                        part_code = part_match.group(1)
+                # Extract Part Code
+                part_match = re.search(r'Part:\s*(\w+)', desc)
+                if not part_match:
+                    continue
+                part_code = part_match.group(1)
 
-                        # Find BOM items
-                        bom_items = BOMItem.objects.filter(
-                            item__part_no=part_code,
-                            OPNo=op_no
-                        )
-
-                        for bom in bom_items:
-                            if str(bom.QC).lower() in ["1", "yes"]:
-                                filtered_ids.append(inward.id)
-                                break
+                # Check BOM with QC=True
+                if BOMItem.objects.filter(
+                    item__part_no=part_code,
+                    OPNo=op_no,
+                    QC=True
+                ).exists():
+                    filtered_ids.add(inward.id)
+                    break  # stop checking more items for this inward
 
         return InwardChallan2.objects.filter(id__in=filtered_ids)

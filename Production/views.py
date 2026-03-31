@@ -1025,11 +1025,11 @@ from rest_framework.response import Response
 from rest_framework import status
 from .models import ProductionEntry
 from collections import defaultdict
-# def safe_float(value):
-#     try:
-#         return float(value)
-#     except:
-#         return 0
+def safe_float(value):
+    try:
+        return float(value)
+    except:
+        return 0
 # class ProductionGroupedByOperation(APIView):
 #     def get(self, request):
 #         item = request.query_params.get("item")
@@ -1072,29 +1072,9 @@ from collections import defaultdict
 #         return Response(result, status=status.HTTP_200_OK)
 
 
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
 from collections import defaultdict
-
-from .models import ProductionEntry
 from Store.models import *
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
 from collections import defaultdict
-
-
-
-
-def safe_float(value):
-    try:
-        return float(value)
-    except:
-        return 0
-
 
 class ProductionGroupedByOperation(APIView):
     def get(self, request):
@@ -1102,6 +1082,9 @@ class ProductionGroupedByOperation(APIView):
         operation = request.query_params.get("operation")
         prod_no = request.query_params.get("prod_no")
 
+        result = defaultdict(lambda: defaultdict(float))
+
+        # ================= PRODUCTION =================
         entries = ProductionEntry.objects.all()
 
         if item:
@@ -1113,64 +1096,33 @@ class ProductionGroupedByOperation(APIView):
         if prod_no:
             entries = entries.filter(Prod_no=prod_no)
 
-        # -------------------------------
-        # STEP 1: Production Data
-        # -------------------------------
-        result = {}
-
         for e in entries:
-            opno = (e.operation or "").strip()
-
-            # lot = HeatNo जैसा use कर रहे
-            lot = (e.lot_no or "").split("|")[0].strip()
-
+            opno = (e.operation or "N/A").strip()
+            lot = (e.lot_no or "N/A").split("|")[0]
             qty = safe_float(e.prod_qty)
-
-            if opno not in result:
-                result[opno] = defaultdict(float)
 
             result[opno][lot] += qty
 
-        # -------------------------------
-        # STEP 2: Jobwork Data Merge
-        # -------------------------------
-        jobworks = JobworkInwardChallan.objects.all()
+        # ================= GRN ADD =================
+        grn_queryset = JobworkInwardChallanTable.objects.all()
 
         if item:
-            jobworks = jobworks.filter(ItemCode=item)
+            grn_queryset = grn_queryset.filter(ItemCode__endswith=item)
 
-        for jw in jobworks:
-            fg = jw.FGPartCode or ""
+        for row in grn_queryset:
+            fg_part = row.FGPartCode or "N/A"
+            heat_no = row.HeatNo or "N/A"
+            grn_qty = safe_float(row.GRNQty)
 
-            parts = [p.strip() for p in fg.split("|")]
+            # Convert "10 | PFFGFG1001 | DESC" → "10|PFFGFG1001"
+            parts = [p.strip() for p in fg_part.split("|")]
 
-            if len(parts) < 2:
-                continue
-
-            # match format with production
-            op_match = f"{parts[0]}|{parts[1]}"
-
-            heat_no = (jw.HeatNo or "").strip() or "N/A"
-            grn_qty = safe_float(jw.GRNQty)
-
-            # agar operation production me hai
-            if op_match in result:
-
-                # 🔥 CASE 1: HeatNo already exist
-                if heat_no in result[op_match]:
-                    result[op_match][heat_no] += grn_qty
-
-                # 🔥 CASE 2: new HeatNo
-                else:
-                    result[op_match][heat_no] = grn_qty
-
+            if len(parts) >= 2:
+                op_key = f"{parts[0]}|{parts[1]}"
             else:
-                # 🔥 CASE 3: new operation
-                result[op_match] = defaultdict(float)
-                result[op_match][heat_no] = grn_qty
+                op_key = fg_part.strip()
 
-        # -------------------------------
-        # FINAL RESPONSE
-        # -------------------------------
-        return Response(result, status=status.HTTP_200_OK)
-    
+            result[op_key][heat_no] += grn_qty
+
+        # ✅ RETURN SAME FORMAT YOU WANT
+        return Response(result)

@@ -3974,3 +3974,67 @@ def generate_jobwork_inward_challan_pdf(request, pk):
 
     return response
 
+
+
+def generate_dynamic_pdf(request):
+    po_no = request.GET.get('po_no')
+    supplier = request.GET.get('supplier')
+    if supplier and " - " in supplier:
+        supplier = supplier.split(" - ", 1)[1].strip()
+
+    if not po_no or not supplier:
+        return HttpResponse("Missing parameters", status=400)
+
+    # 🔍 First check in Purchase PO
+    purchase_po = PurchasePO.objects.filter(
+        PoNo=po_no,
+        Supplier__icontains=supplier
+    ).first()
+
+    if purchase_po:
+        item_details = list(purchase_po.Item_Detail_Enter.all())
+        gst_details = list(purchase_po.Gst_Details.all())
+        combined_details = zip(item_details, gst_details)
+
+        total_gst_sum = sum([gst.Total for gst in gst_details if gst.Total])
+
+        template = get_template('Purchase-order.html')
+
+        html = template.render({
+            'po': purchase_po,
+            'item_details': item_details,
+            'gst_details': gst_details,
+            'combined_details': combined_details,
+            'total_gst_sum': total_gst_sum,
+        })
+
+        pdf = HTML(string=html).write_pdf()
+        return HttpResponse(pdf, content_type='application/pdf')
+
+    # 🔍 If not found → check Job Work
+    jobwork_po = NewJobWorkPoInfo.objects.filter(
+        PoNo=po_no,
+        Supplier__icontains=supplier
+    ).first()
+
+    if jobwork_po:
+        item_details = list(jobwork_po.Item_Detail_Enter.all())
+        gst_details = list(jobwork_po.Gst_Details.all())
+
+        for item in item_details:
+            qty = float(item.Qty or 0)
+            rate = float(item.Rate or 0)
+            item.total_amount = qty * rate
+
+        template = get_template('new_job_work_po_pdf.html')
+
+        html = template.render({
+            'po': jobwork_po,
+            'item_details': item_details,
+            'gst_details': gst_details,
+        })
+
+        pdf = HTML(string=html).write_pdf()
+        return HttpResponse(pdf, content_type='application/pdf')
+
+    return HttpResponse("PO Not Found", status=404)

@@ -1362,6 +1362,7 @@ class ProductDetailGetSerializer(serializers.ModelSerializer):
 
 
 from All_Masters.models import *
+from All_Masters.models import ItemTable
 class ItemdropdownSerializer(serializers.ModelSerializer):
     class Meta:
         model = ItemTable

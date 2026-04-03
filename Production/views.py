@@ -839,13 +839,14 @@ class ProductDetailGetView(ListAPIView):
 
 # productionentry  me allmaster itemtable data
 from All_Masters.models import *
+from All_Masters.models import ItemTable as ItemTable2
 from .serializers import ItemdropdownSerializer
 class ItemdropdownAPIView(generics.ListAPIView):
     serializer_class = ItemdropdownSerializer
     def get_queryset(self):
         query = self.request.query_params.get('q', '').strip()
         if query:
-            return ItemTable.objects.filter(
+            return ItemTable2.objects.filter(
                 Q(Part_Code__icontains=query)|
                 Q(Name_Description__icontains=query)|
                 Q(part_no__icontains=query)
@@ -1126,3 +1127,43 @@ class ProductionGroupedByOperation(APIView):
 
         # ✅ RETURN SAME FORMAT YOU WANT
         return Response(result)
+    
+
+
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from .models import ProductionEntry
+from .serializers import ProductionEntrySerializer
+
+@csrf_exempt
+def production_entry_filter(request):
+    if request.method == "GET":
+        queryset = ProductionEntry.objects.all()
+
+        # Get params
+        from_date = request.GET.get("from_date")
+        to_date = request.GET.get("to_date")
+        prod_no = request.GET.get("Prod_no")
+        operation = request.GET.get("operation")
+        item = request.GET.get("item")
+
+        # 🔹 Date filter
+        if from_date and to_date:
+            queryset = queryset.filter(Date__range=[from_date, to_date])
+
+        # 🔹 Prod_no filter
+        if prod_no:
+            queryset = queryset.filter(Prod_no=prod_no)
+
+        # 🔹 Operation filter
+        if operation:
+            queryset = queryset.filter(operation__icontains=operation)
+
+        # 🔹 Item filter
+        if item:
+            queryset = queryset.filter(item=item)
+
+        serializer = ProductionEntrySerializer(queryset, many=True)
+        return JsonResponse(serializer.data, safe=False)
+
+    return JsonResponse({"error": "Only GET method allowed"}, status=405)

@@ -1155,9 +1155,9 @@ def production_entry_filter(request):
         if prod_no:
             queryset = queryset.filter(Prod_no=prod_no)
 
-        # 🔹 Operation filter
+        
         if operation:
-            queryset = queryset.filter(operation__icontains=operation)
+            queryset = queryset.filter(operation__startswith=operation + "|")
 
         # 🔹 Item filter
         if item:
@@ -1167,3 +1167,30 @@ def production_entry_filter(request):
         return JsonResponse(serializer.data, safe=False)
 
     return JsonResponse({"error": "Only GET method allowed"}, status=405)
+
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from .models import ProductionEntry
+from .serializers import ProductionEntrySerializer
+from datetime import datetime
+
+@csrf_exempt
+def production_entry_datewise(request):
+    if request.method == "GET":
+        queryset = ProductionEntry.objects.all()
+
+        from_date = request.GET.get("from_date")
+        to_date = request.GET.get("to_date")
+
+        # ✅ If DateField (recommended)
+        if from_date and to_date:
+            try:
+                from_date = datetime.strptime(from_date, "%Y-%m-%d").date()
+                to_date = datetime.strptime(to_date, "%Y-%m-%d").date()
+
+                queryset = queryset.filter(Date__range=[from_date, to_date])
+            except ValueError:
+                return JsonResponse({"error": "Invalid date format (YYYY-MM-DD required)"}, status=400)
+
+        serializer = ProductionEntrySerializer(queryset, many=True)
+        return JsonResponse(serializer.data, safe=False)

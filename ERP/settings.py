@@ -57,6 +57,11 @@ INSTALLED_APPS = [
     'Settings',
     # 'Sales',
     'Quality',
+    'Dashboard',
+    
+    
+   
+
 ]
 
 MIDDLEWARE = [
@@ -201,3 +206,4 @@ JWT_AUTH = {
     'JWT_ALLOW_REFRESH': True,
     'JWT_REFRESH_EXPIRATION_DELTA': timedelta(days=7),
 }
+

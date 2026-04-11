@@ -853,6 +853,7 @@ class ItemdropdownAPIView(generics.ListAPIView):
             )
         return ItemTable.objects.all()
     
+from All_Masters.models import ItemTable as ItemTable2
 from .serializers import BOMItemdropSerializer
 class BOMItemByPartCodeAPIView(APIView):
     def get(self, request):
@@ -860,7 +861,7 @@ class BOMItemByPartCodeAPIView(APIView):
         if not part_code:
             return Response({'error': 'part_code is required'}, status=status.HTTP_400_BAD_REQUEST)
 
-        items = ItemTable.objects.filter(Part_Code=part_code)
+        items = ItemTable2.objects.filter(Part_Code=part_code)
         if not items.exists():
             return Response({'error': 'Item with given Part_Code not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -1194,3 +1195,6 @@ def production_entry_datewise(request):
 
         serializer = ProductionEntrySerializer(queryset, many=True)
         return JsonResponse(serializer.data, safe=False)
+
+
+

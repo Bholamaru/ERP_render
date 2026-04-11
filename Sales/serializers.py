@@ -380,3 +380,43 @@ class NewgstsalesreturnSerializer(serializers.ModelSerializer):
             )
         return instance
     
+
+
+class SalesRateDiffItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SalesRateDiffItem
+        fields = '__all__'
+
+
+class SalesRateDiffSerializer(serializers.ModelSerializer):
+    item = SalesRateDiffItemSerializer(many=True)
+
+    class Meta:
+        model = SalesRateDiff
+        fields = '__all__'
+
+    def create(self, validated_data):
+        items_data = validated_data.pop('item')
+        sales_diff = SalesRateDiff.objects.create(**validated_data)
+
+        for item_data in items_data:
+            SalesRateDiffItem.objects.create(salesdiff=sales_diff, **item_data)
+
+        return sales_diff
+
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop('item', None)
+
+        # Update parent fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        # Update items (simple approach: delete & recreate)
+        if items_data is not None:
+            instance.item.all().delete()
+
+            for item_data in items_data:
+                SalesRateDiffItem.objects.create(salesdiff=instance, **item_data)
+
+        return instance

@@ -59,5 +59,6 @@ urlpatterns = [
     path('combo-op/',ProductionGroupedByOperation.as_view(), name='combo-add'),
     path("production-filter/", production_entry_filter, name="production-filter"),
     path("daily-production/", production_entry_datewise, name="Production-Entry-date-wise"),
+    
    
 ]

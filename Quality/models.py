@@ -78,7 +78,7 @@ class InwardtestrejectQty(models.Model):
 class SubconJobworkQCInfo(models.Model):
     qc=models.CharField(max_length=50,blank=True,null=True)
     qc_date=models.DateTimeField(blank=True,null=True)
-    format_no=models.CharField(blank=True ,null=True)
+    format_no=models.CharField(max_length=300,blank=True ,null=True)
     vendor_heat_code=models.CharField(max_length=50,blank=True,null=True)
     vendor_tc_no = models.CharField(max_length=200,blank=True,null=True)
     rev_no=models.CharField(max_length=200,blank=True ,null=True)

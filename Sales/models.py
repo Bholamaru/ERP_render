@@ -414,3 +414,53 @@ class NewgstsalesItemDetails(models.Model):
     toc = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
     tsc = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
     grand_total = models.DecimalField(max_digits=18, decimal_places=2, blank=True, null=True)
+
+
+class SalesRateDiff(models.Model):
+    debit_note_no = models.CharField(max_length=30,blank=True,null=True)
+    debit_note_date = models.DateField(blank=True,null=True)
+    type = models.CharField(max_length=300,blank=True,null=True)
+    subtotal = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
+    dis_amount = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
+    ass_amount = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
+
+    cgst = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
+    sgst = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
+    igst = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
+    utgst = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
+    tcs = models.DecimalField(max_digits=15, decimal_places=2, blank=True, null=True)
+
+
+    cgst_amt = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    sgst_amt = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    igst_amt = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    utgst_amt = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    tcs_amt = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    grand_total = models.DecimalField(max_digits=18, decimal_places=2, blank=True, null=True)
+    bill_to_add_code = models.CharField(max_length=200,blank=True,null=True)
+    other_reference = models.TextField(blank=True,null=True)
+    remark = models.TextField(blank=True,null=True)
+    for_e_invoice = models.CharField(max_length=200,blank=True,null=True)
+    is_service_invoice = models.BooleanField(default=False)
+
+
+class SalesRateDiffItem(models.Model):
+    salesdiff = models.ForeignKey(SalesRateDiff,on_delete=models.CASCADE,related_name='item')
+    invoice_no = models.CharField(max_length=20,blank=True,null=True)
+    date = models.DateField(blank=True,null=True)
+    item = models.CharField(max_length=300,blank=True,null=True)
+    hsn_code = models.CharField(max_length=300 , blank=True,null=True)
+    qty = models.CharField(max_length=300,blank=True,null=True)
+    old_rate = models.CharField(max_length=300,blank=True,null=True)
+    new_rate = models.CharField(max_length=300,blank=True,null=True)
+    dis = models.CharField(max_length=300,blank=True,null=True)
+    diff = models.CharField(max_length=300,blank=True,null=True)
+    diff_amt =models.CharField(max_length=300,blank=True)
+    grir_no = models.CharField(max_length=300,blank=True,null=True)
+    grir_date = models.DateField(blank=True,null=True)
+    grir_qty = models.CharField(max_length=300,blank=True,null=True)
+    line_no = models.CharField(max_length=300,blank=True,null=True)
+    po_no = models.CharField(max_length=300,blank=True,null=True)
+    date = models.DateField(blank=True,null=True)
+    amd_no = models.CharField(max_length=300,blank=True,null=True)
+    remark =models.TextField(blank=True,null=True)

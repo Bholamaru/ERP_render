@@ -72,5 +72,9 @@ urlpatterns=router.urls+[
 
     path("sales-return-pdf/<int:pk>/", generate_salesreturn_pdf, name="generate_salesreturn_pdf"),
     path("get/sales-return/" ,GetNewgstsalesreturn.as_view(), name='Get-Sales-retun-data-with-datewise'),
+    path('invoice-pdf/<int:pk>/', generate_invoice_pdf, name='invoice-pdf'),
+
+    path('sales-rate-diff/', SalesRateDiffAPI.as_view(), name='Sales-rate-diff'),
+    path('sales-rate-diff/<int:pk>/', SalesRateDiffAPI.as_view() , name='sales-diff-Update-Delete'),
 
 ]

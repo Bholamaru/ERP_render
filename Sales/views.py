@@ -1513,3 +1513,133 @@ class GetNewgstsalesreturn(APIView):
 
         serializer = NewgstsalesreturnSerializer(queryset, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+from django.shortcuts import get_object_or_404
+from django.http import HttpResponse
+from django.template.loader import get_template
+from weasyprint import HTML
+from .models import Invoice
+
+# def generate_invoice_pdf(request, pk):
+#     invoice = get_object_or_404(Invoice, pk=pk)
+#     items = invoice.items.all()
+#     gst = invoice.GSTdetails.first()
+
+#     total = 0
+
+#     # ✅ Calculate item amount
+#     for item in items:
+#         qty = item.inv_qty or 0
+#         rate = float(item.rate or 0)
+#         item.amount = qty * rate
+#         total += item.amount
+
+#     # ✅ GST Calculation (optional safe)
+#     cgst = gst.cgst_amt if gst else 0
+#     sgst = gst.sgst_amt if gst else 0
+#     igst = gst.igst_amt if gst else 0
+#     grand_total = gst.grand_total if gst else total
+
+#     context = {
+#         'invoice': invoice,
+#         'items': items,
+#         'total': total,
+#         'gst': gst,
+#         'cgst': cgst,
+#         'sgst': sgst,
+#         'igst': igst,
+#         'grand_total': grand_total
+#     }
+
+#     template = get_template('Sales/invoice_template.html')  # 👈 create this file
+#     html_content = template.render(context)
+
+#     pdf_file = HTML(string=html_content).write_pdf()
+
+#     response = HttpResponse(pdf_file, content_type='application/pdf')
+#     response['Content-Disposition'] = f'inline; filename="invoice_{pk}.pdf"'
+
+#     return response
+
+
+def safe_float(value):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return 0.0
+def generate_invoice_pdf(request, pk):
+    invoice = get_object_or_404(Invoice, pk=pk)
+    items = invoice.items.all()
+    gst = invoice.GSTdetails.first()
+
+    first_item = items.first()
+    
+    total = 0
+
+    for item in items:
+        qty = safe_float(item.inv_qty or item.po_qty)
+        rate = safe_float(item.rate)
+        item.amount = qty * rate
+        total += item.amount
+
+    # ✅ FIX HERE
+    taxable = safe_float(gst.assessble_value) if gst else 0
+    cgst = safe_float(gst.cgst_amt) if gst else 0
+    sgst = safe_float(gst.sgst_amt) if gst else 0
+    igst = safe_float(gst.igst_amt) if gst else 0
+
+    grand_total = taxable + cgst + sgst + igst
+
+    context = {
+        'invoice': invoice,
+        'items': items,
+        'first_item': first_item,
+        'total': total,
+        'gst': gst,
+        'grand_total': grand_total
+    }
+
+    template = get_template('Sales/invoice_template.html')
+    html = template.render(context)
+
+    pdf = HTML(string=html).write_pdf()
+
+    return HttpResponse(pdf, content_type='application/pdf')
+
+
+
+
+class SalesRateDiffAPI(APIView):
+    def get(self, request, pk=None):
+        if pk:
+            obj = SalesRateDiff.objects.get(pk=pk)
+            serializer = SalesRateDiffSerializer(obj)
+            return Response(serializer.data)
+
+        queryset = SalesRateDiff.objects.all().order_by('-id')
+        serializer = SalesRateDiffSerializer(queryset, many=True)
+        return Response(serializer.data)
+
+
+    def post(self, request):
+        serializer = SalesRateDiffSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+    def put(self, request, pk):
+        obj = SalesRateDiff.objects.get(pk=pk)
+        serializer = SalesRateDiffSerializer(obj, data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+    def delete(self, request, pk):
+        obj = SalesRateDiff.objects.get(pk=pk)
+        obj.delete()
+        return Response({"message": "Deleted successfully"}, status=status.HTTP_204_NO_CONTENT)

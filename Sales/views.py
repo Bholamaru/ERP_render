@@ -1223,7 +1223,6 @@ class GenerateSalesOrderNumber(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
-        
 
 
 
@@ -1643,3 +1642,17 @@ class SalesRateDiffAPI(APIView):
         obj = SalesRateDiff.objects.get(pk=pk)
         obj.delete()
         return Response({"message": "Deleted successfully"}, status=status.HTTP_204_NO_CONTENT)
+    
+
+
+
+from .utils import create_debit_note_no
+class GenrateDebitNoteNoforsalesDiff(APIView):
+    def get(self,request):
+        try:
+            debit_note_no =create_debit_note_no()
+            return Response({"debit_note_no":debit_note_no},status=status.HTTP_200_OK) 
+        except ValueError as e:
+            return Response(
+                {"error": str(e)},status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

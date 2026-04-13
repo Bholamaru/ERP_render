@@ -352,6 +352,7 @@ class NewgstsalesreturnSerializer(serializers.ModelSerializer):
     class Meta:
         model = Newgstsalesreturn
         fields = "__all__"
+        
 
     def create(self, validated_data):
         items_data = validated_data.pop("items")
@@ -385,7 +386,7 @@ class NewgstsalesreturnSerializer(serializers.ModelSerializer):
 class SalesRateDiffItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = SalesRateDiffItem
-        fields = '__all__'
+        exclude = ['salesdiff']
 
 
 class SalesRateDiffSerializer(serializers.ModelSerializer):

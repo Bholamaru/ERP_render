@@ -88,3 +88,15 @@ def create_so_no():
         if not NewSalesOrder.objects.filter(so_no=so_no).exists():
             return so_no
     raise ValueError("No available so_no number left for the current year range")
+
+
+from .models import SalesRateDiff
+def create_debit_note_no():
+    current_year = datetime.now().year % 100
+    next_year =(datetime.now().year+1)% 100
+    prefix = f'{current_year:02d}{next_year:02d}'
+    for counter in range (1,10000):
+        debit_note_no=f"{prefix}{counter:05d}"
+        if not SalesRateDiff.objects.filter(debit_note_no = debit_note_no).exists():
+            return debit_note_no
+    raise ValueError("No available debit_note_no number left for the current year range")

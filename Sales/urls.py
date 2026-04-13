@@ -76,5 +76,5 @@ urlpatterns=router.urls+[
 
     path('sales-rate-diff/', SalesRateDiffAPI.as_view(), name='Sales-rate-diff'),
     path('sales-rate-diff/<int:pk>/', SalesRateDiffAPI.as_view() , name='sales-diff-Update-Delete'),
-
+    path("sales-diff/no/",GenrateDebitNoteNoforsalesDiff.as_view(), name ='sales-diff-debit-No'),
 ]

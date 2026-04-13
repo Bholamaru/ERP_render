@@ -1656,3 +1656,25 @@ class GenrateDebitNoteNoforsalesDiff(APIView):
             return Response(
                 {"error": str(e)},status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+        
+
+class InvoiceFilterAPI(APIView):
+    def get(self, request):
+        from_date = request.query_params.get("from_date")
+        to_date = request.query_params.get("to_date")
+        customer = request.query_params.get("customer")
+
+        data = Invoice.objects.prefetch_related('items', 'GSTdetails')
+
+        # Date filter
+        if from_date and to_date:
+            data = data.filter(invoice_Date__range=[from_date, to_date])
+
+        # Customer filter
+        if customer:
+            data = data.filter(items__customer__icontains=customer)
+
+        data = data.distinct()
+
+        serializer = InvoiceSerializer(data, many=True)
+        return Response(serializer.data)

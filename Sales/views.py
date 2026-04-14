@@ -1678,3 +1678,4 @@ class InvoiceFilterAPI(APIView):
 
         serializer = InvoiceSerializer(data, many=True)
         return Response(serializer.data)
+    

@@ -103,3 +103,51 @@ class AssessableValueReport(APIView):
             "RATE_DIFF_total_assessable_value": rate_diff_total,
             "GRAND_TOTAL": grand_total
         })
+    
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from django.db.models import Sum
+from django.db.models.functions import TruncDate
+import calendar
+from datetime import date
+
+class AssessableMonthlyReport(APIView):
+    def get(self, request):
+        year = int(request.GET.get('year'))
+        month = int(request.GET.get('month'))
+
+        # ✅ No TruncDate (Fix crash)
+        queryset = (
+            GstdetailsInvoice.objects
+            .filter(
+                invoice__invoice_Date__isnull=False,
+                invoice__invoice_Date__year=year,
+                invoice__invoice_Date__month=month
+            )
+            .values('invoice__invoice_Date')   # 👈 direct use
+            .annotate(total_assessable=Sum('assessble_value'))
+            .order_by('invoice__invoice_Date')
+        )
+
+        # Convert to dict
+        data_dict = {
+            str(item['invoice__invoice_Date']): item['total_assessable']
+            for item in queryset
+        }
+
+        # Full month data
+        import calendar
+        from datetime import date
+
+        total_days = calendar.monthrange(year, month)[1]
+
+        result = []
+        for day in range(1, total_days + 1):
+            d = date(year, month, day)
+            result.append({
+                "date": str(d),
+                "total_assessable": data_dict.get(str(d), 0)
+            })
+
+        return Response(result)

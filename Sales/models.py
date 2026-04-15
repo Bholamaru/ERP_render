@@ -203,6 +203,8 @@ class InvoiceItemdetails(models.Model):
     po_no=models.CharField(max_length=250,blank=True,null=True)
     date=models.DateField(blank=True,null=True)
     stock=models.CharField(max_length=250,blank=True , null=True)
+    part_code=models.CharField(max_length=250,blank=True,null=True)
+    part_no=models.CharField(max_length=300,blank=True,null=True)
     description=models.CharField(max_length=250,blank=True,null=True)
     rate=models.CharField(max_length=250,blank=True,null=True)
     dis=models.DecimalField(max_digits=5, decimal_places=2, default=0)

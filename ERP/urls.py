@@ -29,5 +29,6 @@ urlpatterns = [
     path('Sales/', include('Sales.urls')),
     path('Quality/',include('Quality.urls')),
     path('Dashboard/',include('Dashboard.urls')),
+    path('Planning/',include('Planning.urls')),
    
 ]+static(settings.MEDIA_URL,document_root=settings.MEDIA_ROOT)

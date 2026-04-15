@@ -1,46 +1,7 @@
 from django.shortcuts import render
 
 # Create your views here.
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from django.db.models import Sum
-from django.db.models.functions import ExtractMonth, ExtractYear
-from Sales.models import GstdetailsInvoice
 
-
-
-# class AssessableValueReport(APIView):
-#     def get(self, request):
-#         month = request.query_params.get("month")
-#         year = request.query_params.get("year")
-
-#         data = GstdetailsInvoice.objects.select_related('invoice')
-
-#         # Filter by year
-#         if year:
-#             data = data.filter(invoice__invoice_Date__year=year)
-
-#         # Filter by month
-#         if month:
-#             data = data.filter(invoice__invoice_Date__month=month)
-
-#         # 🔹 GST total
-#         gst_total = data.filter(
-#             invoice__items__invoice_type="GST"
-#         ).aggregate(total=Sum('assessble_value'))['total'] or 0
-
-#         # 🔹 SCRAP total
-#         scrap_total = data.filter(
-#             invoice__items__invoice_type="SCRAP"
-#         ).aggregate(total=Sum('assessble_value'))['total'] or 0
-
-#         return Response({
-#             "month": month,
-#             "year": year,
-#             "GST_total_assessable_value": gst_total,
-#             "SCRAP_total_assessable_value": scrap_total
-#         })
-    
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -151,3 +112,59 @@ class AssessableMonthlyReport(APIView):
             })
 
         return Response(result)
+    
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from django.db.models import Sum, IntegerField
+from django.db.models.functions import Cast, Coalesce
+from django.db.models import Value
+from Sales.models import InvoiceItemdetails
+
+class TopCustomersReport(APIView):
+    def get(self, request):
+
+        queryset = (
+            InvoiceItemdetails.objects
+            .values('customer')
+            .annotate(
+                total_po_qty=Coalesce(
+                    Sum(Cast('po_qty', IntegerField())), Value(0)
+                ),
+                total_assessable=Coalesce(
+                    Sum('invoice__GSTdetails__assessble_value'), Value(0)
+                )
+            )
+            .order_by('-total_po_qty')[:5]
+        )
+        return Response(queryset)
+    
+
+
+
+from django.db.models import Sum, IntegerField
+from django.db.models.functions import Cast
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+class CustomerDescriptionSummary(APIView):
+    def get(self, request):
+        from_date = request.GET.get('from_date')
+        to_date = request.GET.get('to_date')
+
+        queryset = InvoiceItemdetails.objects.all()
+
+        # ✅ Date filter
+        if from_date and to_date:
+            queryset = queryset.filter(date__range=[from_date, to_date])
+
+        data = (
+            queryset
+            .values('customer', 'description')
+            .annotate(
+                total_po_qty=Sum(Cast('po_qty', IntegerField())),
+                total_assessable_value=Sum('invoice__GSTdetails__assessble_value')
+            )
+        )
+
+        return Response(data)

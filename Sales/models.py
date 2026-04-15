@@ -276,6 +276,7 @@ class NewSalesOrder(models.Model):
 class NewSalesItemdetails(models.Model):
     newsaleoreder=models.ForeignKey(NewSalesOrder,on_delete=models.CASCADE,related_name='item')
     rev_no=models.CharField(max_length=100,blank=True,null=True)
+    item_no = models.CharField(max_length=200,blank=True,null=True)
     item_code=models.CharField(max_length=100,blank=True,null=True)
     line_no=models.CharField(max_length=100,blank=True,null=True)
     pr_no=models.CharField(max_length=100,blank=True,null=True)

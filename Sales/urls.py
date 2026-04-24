@@ -28,6 +28,7 @@ router.register(r'invoice', InvoiceViewSet, basename='invoice')
 router.register(r'newsalesorder' ,NewsalesOrederViewSet, basename='NewSalesOreder')
 router.register(r'debitnote',DebitNoteViewSet,basename='Debit-note')
 router.register(r'Gstsalesretun', NewgstsalesreturnViewSet, basename='New-Gst-Sales-Return')
+router.register(r'gst-jobwork-invoice',GSTJobworkInvoiceViewSet , basename='GST-Jobwork-Invoice')
 
 
 urlpatterns=router.urls+[
@@ -79,4 +80,6 @@ urlpatterns=router.urls+[
     path("sales-diff/no/",GenrateDebitNoteNoforsalesDiff.as_view(), name ='sales-diff-debit-No'),
 
     path("sales-diff/invoice/", InvoiceFilterAPI.as_view(), name='sales-diff-Invoice-data'),
+
+    path('gstjobwork/invoice/no/',GenerateGSTJobworkInvoiceNo.as_view(),name='Gst-Jobwork-Invoice-no-genrate'),
 ]

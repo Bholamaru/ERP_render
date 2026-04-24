@@ -1679,3 +1679,87 @@ class InvoiceFilterAPI(APIView):
         serializer = InvoiceSerializer(data, many=True)
         return Response(serializer.data)
     
+
+
+
+
+class GSTJobworkInvoiceViewSet(viewsets.ModelViewSet):
+    queryset = GSTJobworkInvoice.objects.all().order_by('-id')
+    serializer_class = GSTJobworkInvoiceSerializer
+
+    # Create Invoice
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "GST Jobwork Invoice created successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Update Invoice
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        serializer = self.get_serializer(
+            instance,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "GST Jobwork Invoice updated successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # Delete Invoice
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.delete()
+
+        return Response(
+            {
+                "message": "GST Jobwork Invoice deleted successfully"
+            },
+            status=status.HTTP_204_NO_CONTENT
+        )
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .utils import create_invoice_no
+
+
+class GenerateGSTJobworkInvoiceNo(APIView):
+    def get(self, request):
+        try:
+            invoice_no = create_invoice_no()
+            return Response({"invoice_no": invoice_no},status=status.HTTP_200_OK)
+
+        except ValueError as e:
+            return Response(
+                {
+                    "error": str(e)
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

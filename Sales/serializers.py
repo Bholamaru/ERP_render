@@ -421,3 +421,80 @@ class SalesRateDiffSerializer(serializers.ModelSerializer):
                 SalesRateDiffItem.objects.create(salesdiff=instance, **item_data)
 
         return instance
+    
+
+
+
+
+class GSTJobworkItemDetailsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GSTJobworkItemDetails
+        fields = "__all__"
+        read_only_fields = ["invoice"]
+
+
+class GSTJobworkGSTDetailsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GSTJobworkGSTDetails
+        fields = "__all__"
+        read_only_fields = ["invoice"]
+
+
+class GSTJobworkInvoiceSerializer(serializers.ModelSerializer):
+    items = GSTJobworkItemDetailsSerializer(many=True)
+    gst_details = GSTJobworkGSTDetailsSerializer()
+
+    class Meta:
+        model = GSTJobworkInvoice
+        fields = "__all__"
+
+    def create(self, validated_data):
+        items_data = validated_data.pop("items", [])
+        gst_data = validated_data.pop("gst_details", None)
+
+        # Create invoice
+        invoice = GSTJobworkInvoice.objects.create(**validated_data)
+
+        # Create multiple items
+        for item in items_data:
+            GSTJobworkItemDetails.objects.create(
+                invoice=invoice,
+                **item
+            )
+
+        # Create gst details
+        if gst_data:
+            GSTJobworkGSTDetails.objects.create(
+                invoice=invoice,
+                **gst_data
+            )
+
+        return invoice
+
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop("items", [])
+        gst_data = validated_data.pop("gst_details", None)
+
+        # Update invoice fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        # Update items (old delete → recreate)
+        if items_data:
+            instance.items.all().delete()
+
+            for item in items_data:
+                GSTJobworkItemDetails.objects.create(
+                    invoice=instance,
+                    **item
+                )
+
+        # Update gst details
+        if gst_data:
+            GSTJobworkGSTDetails.objects.update_or_create(
+                invoice=instance,
+                defaults=gst_data
+            )
+
+        return instance

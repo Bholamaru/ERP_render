@@ -124,3 +124,26 @@ def create_invoice_no():
         "No available invoice numbers left for current financial year"
     )
 
+from datetime import datetime
+from .models import GSTJobworkRateDiff
+
+
+def create_debit_note_no_rate_diff():
+
+    current_year = datetime.now().year % 100
+    next_year = (datetime.now().year + 1) % 100
+
+    # Example: 2627
+    prefix = f"{current_year:02d}{next_year:02d}"
+
+    for counter in range(1, 10000):
+        debit_note_no = f"{prefix}{counter:05d}"
+       
+        if not GSTJobworkRateDiff.objects.filter(
+            debit_note_no=debit_note_no
+        ).exists():
+            return debit_note_no
+
+    raise ValueError(
+        "No available debit note numbers left for current financial year"
+    )

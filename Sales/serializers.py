@@ -498,3 +498,55 @@ class GSTJobworkInvoiceSerializer(serializers.ModelSerializer):
             )
 
         return instance
+    
+
+
+
+class GSTJobworkRatediffItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GSTJobworkRatediffItem
+        fields = "__all__"
+        read_only_fields = ["rate_diff"]
+
+
+class GSTJobworkRateDiffSerializer(serializers.ModelSerializer):
+    items = GSTJobworkRatediffItemSerializer(many=True)
+
+    class Meta:
+        model = GSTJobworkRateDiff
+        fields = "__all__"
+
+    def create(self, validated_data):
+        items_data = validated_data.pop("items", [])
+
+        # create parent record
+        rate_diff = GSTJobworkRateDiff.objects.create(**validated_data)
+
+        # create child items
+        for item in items_data:
+            GSTJobworkRatediffItem.objects.create(
+                rate_diff=rate_diff,
+                **item
+            )
+
+        return rate_diff
+
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop("items", [])
+
+        # update parent fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+
+        # update child items
+        if items_data:
+            instance.items.all().delete()
+
+            for item in items_data:
+                GSTJobworkRatediffItem.objects.create(
+                    rate_diff=instance,
+                    **item
+                )
+
+        return instance

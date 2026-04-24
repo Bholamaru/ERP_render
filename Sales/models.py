@@ -539,4 +539,36 @@ class GSTJobworkGSTDetails(models.Model):
     gr_total =models.CharField(max_length=100,blank=True,null=True)
 
 
+
+
+class GSTJobworkRateDiff(models.Model):
+    debit_note_no= models.CharField(max_length=100,blank=True,null=True)
+    debit_note_date=models.DateField(blank=True,null=True)
+    sub_total = models.CharField(max_length=500,blank=True,null=True)
+    hsn_code = models.CharField(max_length=200,blank=True,null=True)
+    cgst = models.CharField(max_length=100,blank=True,null=True)
+    sgst = models.CharField(max_length=100,blank=True,null=True)
+    igst = models.CharField(max_length=100,blank=True,null=True)
+    utgst = models.CharField(max_length=100,blank=True,null=True)
+    cgst_amt = models.DecimalField(max_digits=50,decimal_places=3,blank=True,null=True)
+    sgst_amt = models.DecimalField(max_digits=50,decimal_places=3,blank=True,null=True)
+    igst_amt = models.DecimalField(max_digits=50,decimal_places=3,blank=True,null=True)
+    utgst_amt = models.DecimalField(max_digits=50,decimal_places=3,blank=True,null=True)
+    grand_total =models.CharField(max_length=500,blank=True,null=True)
+    remark = models.TextField(blank=True,null=True)
+    is_service_invoice = models.BooleanField(default=False)
+
+class GSTJobworkRatediffItem(models.Model):
+    rate_diff = models.ForeignKey(GSTJobworkRateDiff,on_delete=models.CASCADE,related_name="items")
+    inv_no = models.CharField(max_length=200,blank=True,null=True)
+    inv_date = models.DateField(blank=True,null=True)
+    hsn_code = models.CharField(max_length=200,blank=True,null=True)
+    qty = models.CharField(max_length=200,blank=True,null=True)
+    old_rate = models.CharField(max_length=200,blank=True,null=True)
+    new_rate = models.CharField(max_length=200,blank=True,null=True)
+    diff = models.CharField(max_length=200,blank=True,null=True)
+    diff_amt = models.CharField(max_length=200,blank=True,null=True)
+    grir_no = models.CharField(max_length=200,blank=True,null=True)
+    grir_date = models.DateField(blank=True,null=True)
+
                               

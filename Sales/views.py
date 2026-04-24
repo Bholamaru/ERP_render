@@ -1763,3 +1763,143 @@ class GenerateGSTJobworkInvoiceNo(APIView):
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+        
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .models import GSTJobworkRateDiff
+from .serializers import GSTJobworkRateDiffSerializer
+
+
+# Create + List API
+class GSTJobworkRateDiffAPIView(APIView):
+
+    def get(self, request):
+        queryset = GSTJobworkRateDiff.objects.all().order_by('-id')
+        serializer = GSTJobworkRateDiffSerializer(queryset, many=True)
+
+        return Response({"message": "Data fetched successfully","data": serializer.data},
+            status=status.HTTP_200_OK
+        )
+
+    def post(self, request):
+        serializer = GSTJobworkRateDiffSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response( {
+                    "message": "GST Jobwork Rate Diff created successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+# Retrieve + Update + Delete API
+class GSTJobworkRateDiffDetailAPIView(APIView):
+
+    def get_object(self, pk):
+        try:
+            return GSTJobworkRateDiff.objects.get(pk=pk)
+        except GSTJobworkRateDiff.DoesNotExist:
+            return None
+
+    def get(self, request, pk):
+        obj = self.get_object(pk)
+
+        if not obj:
+            return Response(
+                {"error": "Data not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = GSTJobworkRateDiffSerializer(obj)
+
+        return Response(
+            {
+                "message": "Data fetched successfully",
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+    def put(self, request, pk):
+        obj = self.get_object(pk)
+
+        if not obj:
+            return Response(
+                {"error": "Data not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = GSTJobworkRateDiffSerializer(
+            obj,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Data updated successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    def delete(self, request, pk):
+        obj = self.get_object(pk)
+
+        if not obj:
+            return Response(
+                {"error": "Data not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        obj.delete()
+
+        return Response(
+            {
+                "message": "Data deleted successfully"
+            },
+            status=status.HTTP_204_NO_CONTENT
+        )
+    
+
+
+from .utils import create_debit_note_no_rate_diff
+
+class GenerateGSTJobworkRateDiffDebitNoteNo(APIView):
+    def get(self, request):
+        try:
+            debit_note_no = create_debit_note_no_rate_diff()
+
+            return Response(
+                {
+                    "debit_note_no": debit_note_no
+                },
+                status=status.HTTP_200_OK
+            )
+
+        except ValueError as e:
+            return Response(
+                {
+                    "error": str(e)
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

@@ -1903,3 +1903,45 @@ class GenerateGSTJobworkRateDiffDebitNoteNo(APIView):
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+class GSTJobworkInvoiceFilterAPIView(APIView):
+
+    def get(self, request):
+        try:
+            queryset = GSTJobworkInvoice.objects.all().order_by('-id')
+
+            from_date = request.query_params.get("from_date")
+            to_date = request.query_params.get("to_date")
+            customer_name = request.query_params.get("customer_name")
+
+            # Date range filter
+            if from_date and to_date:
+                queryset = queryset.filter(
+                    invoice_date__range=[from_date, to_date]
+                )
+
+            # Customer name search
+            if customer_name:
+                queryset = queryset.filter(
+                    bill_to_cust__icontains=customer_name
+                )
+
+            serializer = GSTJobworkInvoiceSerializer(queryset, many=True)
+
+            return Response(
+                {
+                    "message": "Filtered invoices fetched successfully",
+                    "count": queryset.count(),
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        except Exception as e:
+            return Response(
+                {
+                    "error": str(e)
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )

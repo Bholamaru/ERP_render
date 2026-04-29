@@ -544,6 +544,7 @@ class GSTJobworkGSTDetails(models.Model):
 class GSTJobworkRateDiff(models.Model):
     debit_note_no= models.CharField(max_length=100,blank=True,null=True)
     debit_note_date=models.DateField(blank=True,null=True)
+    customer = models.CharField(max_length=200,blank=True,null=True)
     sub_total = models.CharField(max_length=500,blank=True,null=True)
     hsn_code = models.CharField(max_length=200,blank=True,null=True)
     cgst = models.CharField(max_length=100,blank=True,null=True)

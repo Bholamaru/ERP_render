@@ -1945,3 +1945,44 @@ class GSTJobworkInvoiceFilterAPIView(APIView):
                 },
                 status=status.HTTP_400_BAD_REQUEST
             )
+        
+
+def generate_gstjobwork_invoice_pdf(request, pk):
+    # Fetch invoice
+    invoice = get_object_or_404(
+        GSTJobworkInvoice.objects.prefetch_related('items').select_related('gst_details'),
+        pk=pk
+    )
+    items = invoice.items.all()
+    gst_details = getattr(invoice, 'gst_details', None)    
+    grand_item_total = 0
+    for item in items:
+        try:
+            qty = float(item.invoice_qty_kg or item.invoice_qty_nos or 0)
+            rate = float(item.jobwork_rate or 0)
+
+            item.amount = qty * rate
+            grand_item_total += item.amount
+
+        except:
+            item.amount = 0
+
+    context = {
+        "invoice": invoice,
+        "items": items,
+        "gst_details": gst_details,
+        "grand_item_total": grand_item_total
+    }    
+    template = get_template("Sales/gstjobwork_invoice_pdf.html")
+    html = template.render(context)
+    
+    pdf_file = HTML(string=html).write_pdf()
+
+    response = HttpResponse(
+        pdf_file,
+        content_type='application/pdf'
+    )
+    response['Content-Disposition'] = (
+        f'inline; filename="GST_Invoice_{invoice.id}.pdf"'
+    )
+    return response

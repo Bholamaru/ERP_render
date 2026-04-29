@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body{
+font-family: Arial;
+font-size:12px;
+}
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:10px;
+}
+table,th,td{
+border:1px solid black;
+padding:6px;
+}
+.center{
+text-align:center;
+}
+</style>
+</head>
+<body>
+
+<h2 class="center">GST JOBWORK INVOICE</h2>
+
+<p>
+<b>Invoice No:</b> {{ invoice.invoice_no }} <br>
+<b>Invoice Date:</b> {{ invoice.invoice_date }} <br>
+<b>Plant:</b> {{ invoice.plant }} <br>
+<b>Transporter:</b> {{ invoice.transporter }} <br>
+<b>Vehicle No:</b> {{ invoice.vehical_no }} <br>
+<b>Bill To:</b> {{ invoice.bill_to_cust }} <br>
+<b>Ship To:</b> {{ invoice.ship_to_cust }}
+</p>
+
+<h3>Item Details</h3>
+
+<table>
+<tr>
+<th>Item Code</th>
+<th>Description</th>
+<th>Qty</th>
+<th>Rate</th>
+<th>Amount</th>
+</tr>
+
+{% for item in items %}
+<tr>
+<td>{{ item.item_code }}</td>
+<td>{{ item.description }}</td>
+<td>{{ item.invoice_qty_kg|default:item.invoice_qty_nos }}</td>
+<td>{{ item.jobwork_rate }}</td>
+<td>{{ item.amount }}</td>
+</tr>
+{% endfor %}
+
+<tr>
+<td colspan="4">
+<b>Sub Total</b>
+</td>
+<td>
+{{ grand_item_total }}
+</td>
+</tr>
+</table>
+
+<h3>GST Details</h3>
+
+<table>
+<tr>
+<td>Assessable Value</td>
+<td>{{ gst_details.assessable_value }}</td>
+</tr>
+
+<tr>
+<td>CGST</td>
+<td>{{ gst_details.cgst_amt }}</td>
+</tr>
+
+<tr>
+<td>SGST</td>
+<td>{{ gst_details.sgst_amt }}</td>
+</tr>
+
+<tr>
+<td>IGST</td>
+<td>{{ gst_details.igst_amt }}</td>
+</tr>
+
+<tr>
+<td>Grand Total</td>
+<td><b>{{ gst_details.gr_total }}</b></td>
+</tr>
+</table>
+
+</body>
+</html>

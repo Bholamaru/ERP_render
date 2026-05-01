@@ -1986,3 +1986,38 @@ def generate_gstjobwork_invoice_pdf(request, pk):
         f'inline; filename="GST_Invoice_{invoice.id}.pdf"'
     )
     return response
+
+
+
+
+class CustomerPoAmendmentAPIView(APIView):
+    def get(self, request):
+        queryset = CustomerPoAmendment.objects.all().order_by('-amd_date')
+
+        serializer = CustomerPoAmendmentSerializer(queryset, many=True)
+        return Response(serializer.data)
+
+    def post(self, request):
+        serializer = CustomerPoAmendmentSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+
+
+from .utils import create_amd_no 
+class GenerateCustomerPoAmdNo(APIView):
+    def get(self, request):
+        try:
+            amd_no = create_amd_no()
+            return Response(
+                {"amd_no": amd_no},
+                status=status.HTTP_200_OK
+            )
+
+        except ValueError as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

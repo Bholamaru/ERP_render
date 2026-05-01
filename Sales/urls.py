@@ -87,4 +87,7 @@ urlpatterns=router.urls+[
     path('Gst-jobwork-diff/no/',GenerateGSTJobworkRateDiffDebitNoteNo.as_view(),name='Gst-jobwork-ratediff-no-genrate'),
     path('gst/jobwork/invoice/filter/', GSTJobworkInvoiceFilterAPIView.as_view(), name='gst-jobwork-invoice-filter'  ),
     path('gst-jobwork-invoice-pdf/<int:pk>/', generate_gstjobwork_invoice_pdf, name='gst-jobwork-invoice-pdf'),
+
+    path('customer-po-amendment/', CustomerPoAmendmentAPIView.as_view(),name='customer-po-amendment-post-get'),
+    path('customer-po-amd-no/', GenerateCustomerPoAmdNo.as_view(), name='generate-customre-po-amd-no'),
 ]

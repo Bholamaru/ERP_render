@@ -572,4 +572,21 @@ class GSTJobworkRatediffItem(models.Model):
     grir_no = models.CharField(max_length=200,blank=True,null=True)
     grir_date = models.DateField(blank=True,null=True)
 
-                              
+                            
+class CustomerPoAmendment(models.Model):
+    series = models.CharField(max_length=200,blank=True,null=True)
+    amd_no = models.CharField(max_length=200,blank=True,null=True)
+    amd_date = models.DateField(blank=True,null=True)
+    amd_type = models.CharField(max_length=200,blank=True,null=True)
+    ref_no = models.CharField(max_length=200,blank=True,null=True)
+    ref_date = models.DateField(blank=True ,null=True)
+    customer = models.CharField(max_length=500,blank=True, null=True)
+    item_no = models.CharField(max_length=200,blank=True,null=True)
+    item_code = models.CharField(max_length=200,blank=True,null=True)
+    item_description = models.CharField(max_length=500,blank=True,null=True)
+    old_rate = models.CharField(max_length=200,blank=True,null=True)
+    old_qty = models.CharField(max_length=200,blank=True,null=True)
+    new_rate = models.CharField(max_length=200,blank=True,null=True)
+    new_qty = models.CharField(max_length=200,blank=True,null=True)
+    eff_date = models.DateField(blank=True,null=True)
+    remark = models.TextField(blank=True,null=True)

@@ -550,3 +550,12 @@ class GSTJobworkRateDiffSerializer(serializers.ModelSerializer):
                 )
 
         return instance
+    
+
+
+class CustomerPoAmendmentSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CustomerPoAmendment
+        fields = "__all__"
+
+        

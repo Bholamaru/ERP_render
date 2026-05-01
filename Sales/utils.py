@@ -147,3 +147,21 @@ def create_debit_note_no_rate_diff():
     raise ValueError(
         "No available debit note numbers left for current financial year"
     )
+
+
+from datetime import datetime
+from .models import CustomerPoAmendment
+def create_amd_no():
+    current_year = datetime.now().year % 100
+    next_year = (datetime.now().year + 1) % 100
+
+    # Example: 2627
+    prefix = f"{current_year:02d}{next_year:02d}"
+
+    for counter in range(1, 10000):
+        amd_no = f"{prefix}{counter:05d}"
+
+        if not CustomerPoAmendment.objects.filter(amd_no=amd_no).exists():
+            return amd_no
+
+    raise ValueError("No available AMD numbers left for current financial year")

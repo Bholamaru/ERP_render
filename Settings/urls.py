@@ -24,4 +24,5 @@ urlpatterns = [
     path('financial_years/', views.financial_years, name='get_create_financial_years'),  # For GET and POST
     path('financial_years/<int:pk>/', views.financial_years, name='get_update_delete_financial_years'),  # For GET, PUT, DELETE by pk  
     path('schedule-month/', ScheduleMonthAPIView.as_view() , name='schedule-month'),
+    path('schedule-month/<int:pk>/', ScheduleMonthAPIView.as_view(), name='schedule-month-updated-delete'),
 ]

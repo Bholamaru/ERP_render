@@ -61,22 +61,22 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='purchaseorder',
             name='POType',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchaseorder',
             name='Plant',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchaseorder',
             name='Series',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchaseorder',
             name='Supplier',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchasepo',

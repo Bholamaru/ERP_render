@@ -13,21 +13,21 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='bomitem',
             name='OPRate',
-            field=models.CharField(blank=True, max_length=50, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='bomitem',
             name='PieceRate',
-            field=models.CharField(blank=True, max_length=50, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='bomitem',
             name='WipRate',
-            field=models.CharField(blank=True, max_length=50, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='bomitem',
             name='WipWt',
-            field=models.CharField(blank=True, max_length=50, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
     ]

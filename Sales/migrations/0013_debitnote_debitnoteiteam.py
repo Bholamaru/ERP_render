@@ -15,7 +15,7 @@ class Migration(migrations.Migration):
             name='DebitNote',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('type', models.CharField(blank=True, max_length=50, null=True)),
+                ('type', models.CharField(blank=True, max_length=300, null=True)),
                 ('notetype', models.CharField(blank=True, max_length=100, null=True)),
                 ('debit_note_no', models.CharField(blank=True, max_length=100, null=True)),
                 ('debit_note_date', models.DateField()),

@@ -25,7 +25,7 @@ class GeneralDetails(models.Model):
     LrNo = models.CharField(max_length=255, blank=True, null=True)
     Transporter = models.CharField(max_length=255, blank=True, null=True)
     Remark = models.CharField(max_length=255, blank=True, null=True)
-    po_reference = models.CharField(max_length=50, blank=True, null=True)
+    po_reference = models.CharField(max_length=300, blank=True, null=True)
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
 
     def __str__(self):
@@ -572,7 +572,7 @@ class InwardChallanTable(models.Model):
     InQtyNOS = models.CharField(max_length=255, blank=True, null=True)
     InQtyKg = models.CharField(max_length=255, blank=True, null=True)
     JwRate = models.CharField(max_length=255, blank=True, null=True)
-    heat_no = models.CharField(max_length=50,blank=True,null=True)
+    heat_no = models.CharField(max_length=300,blank=True,null=True)
 
     def __str__(self):
         return str(self.OutNo) if self.OutNo else f"InwardChallan {self.id}"
@@ -662,7 +662,7 @@ from django.utils import timezone
 
 class FGMovement(models.Model):
     # Transaction details
-    trn_no = models.CharField(max_length=50, unique=True, blank=True)
+    trn_no = models.CharField(max_length=300, unique=True, blank=True)
     date = models.DateField(default=timezone.now)
     
     # Item details
@@ -679,8 +679,8 @@ class FGMovement(models.Model):
     reject_qty = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     
     # Additional details
-    heat_code = models.CharField(max_length=50, blank=True)
-    stock_view = models.CharField(max_length=50, default='All')
+    heat_code = models.CharField(max_length=300, blank=True)
+    stock_view = models.CharField(max_length=300, default='All')
     remark = models.TextField(blank=True)
     
     # System fields

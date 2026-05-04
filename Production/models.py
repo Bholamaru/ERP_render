@@ -408,7 +408,7 @@ class RejectReason2(models.Model):
 class ProductionRecord(models.Model):
     date = models.DateField()
     machine = models.CharField(max_length=100)
-    shift = models.CharField(max_length=50)
+    shift = models.CharField(max_length=300)
     item_name = models.CharField(max_length=255)
     total_production_qty = models.IntegerField()
     total_production_hours = models.FloatField()
@@ -495,7 +495,7 @@ class ScrapLineRejectionNoteDetails(models.Model):
     ItemNo = models.CharField(max_length=255, blank=True, null=True)
     ScrapRejectionQty = models.CharField(max_length=255, blank=True, null=True)
     ReasonNote= models.CharField(max_length=255, blank=True, null=True)
-    RejectReason=models.CharField(max_length=50,blank=True, null=True)
+    RejectReason=models.CharField(max_length=300,blank=True, null=True)
     ScrapRejectionItem = models.CharField(max_length=255, blank=True, null=True)
     ScrapQty = models.CharField(max_length=255, blank=True, null=True)
 
@@ -511,11 +511,11 @@ class WorkOrderEntry(models.Model):
     wo_no = models.CharField(max_length=255, blank=True, null=True)
     customer = models.CharField(max_length=60, blank=True, null=True)
     wo_type = models.CharField(max_length=255, blank=True, null=True)
-    wo_date = models.DateField(max_length=50, blank=True, null=True)
-    Purchase_order_detail = models.CharField(max_length=50, blank=True, null=True)
-    schedule_month = models.CharField(max_length=50, blank=True, null=True)
-    target_date = models.DateField(max_length=50, blank=True, null=True)
-    item = models.CharField(max_length=50, blank=True, null=True)
+    wo_date = models.DateField(max_length=300, blank=True, null=True)
+    Purchase_order_detail = models.CharField(max_length=300, blank=True, null=True)
+    schedule_month = models.CharField(max_length=300, blank=True, null=True)
+    target_date = models.DateField(max_length=300, blank=True, null=True)
+    item = models.CharField(max_length=300, blank=True, null=True)
 
 
     def __str__(self):

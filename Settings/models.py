@@ -41,10 +41,10 @@ class FinancialYear(models.Model):
 from django.contrib.auth.models import User
 
 class ScheduleMonthMaster(models.Model):
-    month_name = models.CharField(max_length=200,blank=True,null=True)
+    month_name = models.CharField(max_length=3000,blank=True,null=True)
     from_date = models.DateField(blank=True,null=True)
     to_date = models.DateField(blank=True,null=True)
-    month_no = models.CharField(max_length=200,blank=True,null=True)
-    year_no = models.CharField(max_length=200,blank=True,null=True)
-    w_days = models.CharField(max_length=200,blank=True,null=True)
-    user = models.CharField(max_length=200,blank=True,null=True)
+    month_no = models.CharField(max_length=3000,blank=True,null=True)
+    year_no = models.CharField(max_length=3000,blank=True,null=True)
+    w_days = models.CharField(max_length=3000,blank=True,null=True)
+    user = models.CharField(max_length=3000,blank=True,null=True)

@@ -34,7 +34,7 @@ class Migration(migrations.Migration):
                 ('transport_crg', models.IntegerField(blank=True, max_length=10, null=True)),
                 ('freight_crg', models.IntegerField(blank=True, max_length=10, null=True)),
                 ('other_crg', models.IntegerField(blank=True, max_length=10, null=True)),
-                ('grand_total', models.IntegerField(blank=True, max_length=50, null=True)),
+                ('grand_total', models.IntegerField(blank=True, max_length=300, null=True)),
                 ('invoice', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='GSTdetails', to='Sales.invoice')),
             ],
         ),

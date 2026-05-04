@@ -13,6 +13,6 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='bomitem',
             name='BomPartCode',
-            field=models.CharField(blank=True, max_length=500, null=True),
+            field=models.CharField(blank=True, max_length=3000, null=True),
         ),
     ]

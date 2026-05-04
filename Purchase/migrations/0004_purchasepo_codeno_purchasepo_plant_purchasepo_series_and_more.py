@@ -16,27 +16,27 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='purchasepo',
             name='CodeNo',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchasepo',
             name='Plant',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchasepo',
             name='Series',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchasepo',
             name='Supplier',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchasepo',
             name='Type',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AddField(
             model_name='purchasepo',

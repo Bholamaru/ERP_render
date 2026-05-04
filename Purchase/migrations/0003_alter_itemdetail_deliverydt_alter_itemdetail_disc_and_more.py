@@ -13,51 +13,51 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='itemdetail',
             name='DeliveryDt',
-            field=models.DateField(blank=True, max_length=30, null=True),
+            field=models.DateField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='Disc',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='Item',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='ItemDescription',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='ItemSize',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='Mill_Name',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='Particular',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='Qty',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='Rate',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
         migrations.AlterField(
             model_name='itemdetail',
             name='Unit',
-            field=models.CharField(blank=True, max_length=30, null=True),
+            field=models.CharField(blank=True, max_length=300, null=True),
         ),
     ]

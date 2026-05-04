@@ -13,16 +13,16 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='cycle_time_master_model',
             name='part_code',
-            field=models.CharField(blank=True, max_length=200, null=True),
+            field=models.CharField(blank=True, max_length=3000, null=True),
         ),
         migrations.AddField(
             model_name='cycle_time_master_model',
             name='part_desc',
-            field=models.CharField(blank=True, max_length=200, null=True),
+            field=models.CharField(blank=True, max_length=3000, null=True),
         ),
         migrations.AddField(
             model_name='cycle_time_master_model',
             name='part_no',
-            field=models.CharField(blank=True, max_length=200, null=True),
+            field=models.CharField(blank=True, max_length=3000, null=True),
         ),
     ]

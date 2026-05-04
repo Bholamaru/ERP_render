@@ -24,7 +24,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('prefix', models.CharField(max_length=10)),
-                ('subgroup_code', models.CharField(max_length=50)),
+                ('subgroup_code', models.CharField(max_length=300)),
                 ('subgroup_name', models.CharField(max_length=100)),
                 ('inventory', models.CharField(max_length=10)),
             ],

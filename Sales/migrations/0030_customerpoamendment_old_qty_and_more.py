@@ -13,11 +13,11 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='customerpoamendment',
             name='old_qty',
-            field=models.CharField(blank=True, max_length=200, null=True),
+            field=models.CharField(blank=True, max_length=3000, null=True),
         ),
         migrations.AddField(
             model_name='customerpoamendment',
             name='old_rate',
-            field=models.CharField(blank=True, max_length=200, null=True),
+            field=models.CharField(blank=True, max_length=3000, null=True),
         ),
     ]

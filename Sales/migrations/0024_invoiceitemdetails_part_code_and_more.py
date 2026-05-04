@@ -18,6 +18,6 @@ class Migration(migrations.Migration):
         migrations.AddField(
             model_name='invoiceitemdetails',
             name='part_no',
-            field=models.CharField(blank=True, max_length=300, null=True),
+            field=models.CharField(blank=True, max_length=3000, null=True),
         ),
     ]

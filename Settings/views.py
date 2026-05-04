@@ -446,7 +446,7 @@ from .serializers import ScheduleMonthSerializer
 class ScheduleMonthAPIView(APIView):
 
     # ✅ GET (All data)
-    def get(self, request):
+    def get(self, request,pk=None):
         queryset = ScheduleMonthMaster.objects.all().order_by('-id')
         serializer = ScheduleMonthSerializer(queryset, many=True)
 

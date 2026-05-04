@@ -1,6 +1,7 @@
 # urls.py
 from django.urls import path
 from . import views
+from .views import *
 # from .views import UserDetailView
 
 
@@ -22,4 +23,5 @@ urlpatterns = [
     path('api/users-dropdown/', views.get_users_for_dropdown, name='users-dropdown'), 
     path('financial_years/', views.financial_years, name='get_create_financial_years'),  # For GET and POST
     path('financial_years/<int:pk>/', views.financial_years, name='get_update_delete_financial_years'),  # For GET, PUT, DELETE by pk  
+    path('schedule-month/', ScheduleMonthAPIView.as_view() , name='schedule-month'),
 ]

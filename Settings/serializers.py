@@ -1,6 +1,7 @@
 # serializers.py
 from django.contrib.auth.models import User
 from rest_framework import serializers
+from .models import *
 from .models import MyModel
 
 class UserSerializer(serializers.ModelSerializer):
@@ -75,3 +76,9 @@ class FinancialYearSerializer(serializers.ModelSerializer):
     class Meta:
         model = FinancialYear
         fields = ['id', 'FyName', 'From_Date', 'To_Date', 'ShortName']
+
+
+class ScheduleMonthSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ScheduleMonthMaster
+        fields = '__all__'

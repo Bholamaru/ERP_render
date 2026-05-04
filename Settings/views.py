@@ -311,14 +311,25 @@ def login_user(request):
         # ... (rest same as your logic)
 
     # ✅ Final Response
+    refresh = RefreshToken.for_user(user)
+
+    access_token = str(refresh.access_token)
+    refresh_token = str(refresh)
+    print("Access Token:", access_token)
+    print("Refresh Token:", refresh_token)
+    
     return Response({
         "message": "Login successful",
         "access": str(refresh.access_token),
         "refresh": str(refresh),
+        
         "username": user.username,
         "year": financial_year.ShortName,
         "Shortyear": shortyear,
+        
         "permissions": {key: list(value) for key, value in permissions.items()}
+        
+        
     })
 
 
@@ -378,3 +389,107 @@ def financial_years(request, pk=None):
         financial_year.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+
+
+
+# from rest_framework.views import APIView
+# from rest_framework.response import Response
+# from rest_framework import status
+# from rest_framework.permissions import IsAuthenticated
+# from .models import *
+# from .serializers import *
+
+# class ScheduleMonthAPIView(APIView):
+    
+#     def get(self, request):
+#         queryset = ScheduleMonthMaster.objects.filter(user=request.user).order_by('-id')
+
+#         data = []
+#         for obj in queryset:
+#             data.append({
+#                 "id": obj.id,
+#                 "month_name": obj.month_name,
+#                 "from_date": obj.from_date,
+#                 "to_date": obj.to_date,
+#                 "month_no": obj.month_no,
+#                 "year_no": obj.year_no,
+#                 "w_days": obj.w_days,
+#                 "username": obj.user.username   # ✅ login user name
+#             })
+
+#         return Response(data)
+
+#     def post(self, request):
+#         data = request.data.copy()
+#         data['user'] = request.user.id   # ✅ login user auto assign
+
+#         serializer = ScheduleMonthSerializer(data=data)
+#         if serializer.is_valid():
+#             serializer.save()
+#             return Response({
+#                 "message": "Created successfully",
+#                 "data": serializer.data,
+#                 "username": request.user.username  # ✅ extra show
+#             }, status=status.HTTP_201_CREATED)
+
+#         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.shortcuts import get_object_or_404
+
+from .models import ScheduleMonthMaster
+from .serializers import ScheduleMonthSerializer
+
+
+class ScheduleMonthAPIView(APIView):
+
+    # ✅ GET (All data)
+    def get(self, request):
+        queryset = ScheduleMonthMaster.objects.all().order_by('-id')
+        serializer = ScheduleMonthSerializer(queryset, many=True)
+
+        return Response({
+            "message": "Data fetched successfully",
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
+
+
+    # ✅ POST (Create - user manually pass hoga)
+    def post(self, request):
+        serializer = ScheduleMonthSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                "message": "Created successfully",
+                "data": serializer.data
+            }, status=status.HTTP_201_CREATED)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+    # ✅ PUT (Update by ID)
+    def put(self, request, pk):
+        obj = get_object_or_404(ScheduleMonthMaster, pk=pk)
+
+        serializer = ScheduleMonthSerializer(obj, data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response({
+                "message": "Updated successfully",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+    # ✅ DELETE (Delete by ID)
+    def delete(self, request, pk):
+        obj = get_object_or_404(ScheduleMonthMaster, pk=pk)
+        obj.delete()
+
+        return Response({
+            "message": "Deleted successfully"
+        }, status=status.HTTP_200_OK)

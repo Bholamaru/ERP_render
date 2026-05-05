@@ -2,8 +2,9 @@ from django.db import models
 
 # Create your models here.
 
-
+from Settings.models import ScheduleMonthMaster
 class ProductionSchedule(models.Model):
+    schedule_month = models.ForeignKey(ScheduleMonthMaster,on_delete=models.CASCADE, related_name="production_schedules",blank=True,null=True            )
     rev_no = models.CharField(max_length=3000,blank=True,null=True)
     customer_name = models.CharField(max_length=3000,blank=True,null=True)
     so_no_date = models.DateField(blank=True,null=True)

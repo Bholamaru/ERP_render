@@ -177,7 +177,7 @@ class ItemTable(models.Model):
     
     def __str__(self):
       return f"Item {self.pk or 'New'}"
-    
+ 
 # Item Master models Data2
 class Item_Master_Data2_Model(models.Model):
     item = models.OneToOneField(ItemTable, related_name='item_master_data', on_delete=models.CASCADE)

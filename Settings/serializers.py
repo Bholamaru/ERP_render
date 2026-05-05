@@ -78,7 +78,28 @@ class FinancialYearSerializer(serializers.ModelSerializer):
         fields = ['id', 'FyName', 'From_Date', 'To_Date', 'ShortName']
 
 
+# class ScheduleMonthSerializer(serializers.ModelSerializer):
+#     class Meta:
+#         model = ScheduleMonthMaster
+#         fields = '__all__'
+
+from Planning.serializers import ProductionScheduleSerializer
+from Planning.models import ProductionSchedule
 class ScheduleMonthSerializer(serializers.ModelSerializer):
+    production_schedules = ProductionScheduleSerializer(many=True, required=False)
+
     class Meta:
         model = ScheduleMonthMaster
         fields = '__all__'
+
+    def create(self, validated_data):
+        schedules_data = validated_data.pop('production_schedules', [])  # 👈 fix
+        month = ScheduleMonthMaster.objects.create(**validated_data)
+
+        for schedule in schedules_data:
+            ProductionSchedule.objects.create(
+                schedule_month=month,
+                **schedule
+            )
+
+        return month

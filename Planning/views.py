@@ -22,19 +22,37 @@ class ProductionScheduleAPIView(APIView):
             "data": serializer.data
         }, status=status.HTTP_200_OK)
 
+    
 
-    # ✅ POST (Create)
     def post(self, request):
+        print("DATA AA RHA HAI:", request.data)   # 👈 check input
+
         serializer = ProductionScheduleSerializer(data=request.data)
 
         if serializer.is_valid():
-            serializer.save()
+            obj = serializer.save()
+
+            print("SAVE HO GYA:", obj.id)   # 👈 check saved id
+
             return Response({
                 "message": "Created successfully",
                 "data": serializer.data
-            }, status=status.HTTP_201_CREATED)
+            }, status=201)
 
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        print("ERROR AA RHA HAI:", serializer.errors)  # 👈 main debug
+        return Response(serializer.errors, status=400)
+    # ✅ POST (Create)
+    # def post(self, request):
+    #     serializer = ProductionScheduleSerializer(data=request.data)
+
+    #     if serializer.is_valid():
+    #         serializer.save()
+    #         return Response({
+    #             "message": "Created successfully",
+    #             "data": serializer.data
+    #         }, status=status.HTTP_201_CREATED)
+
+    #     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
     # ✅ PUT (Update by ID)

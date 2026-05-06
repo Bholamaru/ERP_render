@@ -78,3 +78,27 @@ class ProductionScheduleAPIView(APIView):
         return Response({
             "message": "Deleted successfully"
         }, status=status.HTTP_200_OK)
+    
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from Settings.models import ScheduleMonthMaster
+from Settings.serializers import ScheduleMonthSerializer
+
+class ScheduleMonthFilterAPIView(APIView):
+
+    def get(self, request):
+        month_name = request.query_params.get("month_name")   # e.g. MARCH 2026
+
+        queryset = ScheduleMonthMaster.objects.all()
+
+        if month_name:
+            queryset = queryset.filter(month_name__iexact=month_name)
+
+        serializer = ScheduleMonthSerializer(queryset, many=True)
+
+        return Response({
+            "message": "Filtered data fetched successfully",
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)

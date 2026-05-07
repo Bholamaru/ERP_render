@@ -2022,3 +2022,176 @@ class GenerateCustomerPoAmdNo(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+        
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from collections import defaultdict
+from Store.models import JobworkInwardChallanTable
+# class ProductionByOutAndInPart(APIView):
+
+#     def get(self, request):
+#         out_part = request.query_params.get("out_part")
+
+#         result = defaultdict(lambda: defaultdict(float))
+
+#         item = None
+#         operation = None
+#         code_filter = None
+
+#         # ================= PARSE =================
+#         if out_part:
+#             if "|" in out_part:
+#                 # ✅ NORMAL FORMAT
+#                 parts = [p.strip() for p in out_part.split("|")]
+
+#                 item = parts[0].split("-")[0].strip()
+
+#                 if len(parts) >= 3:
+#                     operation = parts[2].strip()
+
+#             elif "-" in out_part:
+#                 # ✅ CODE FORMAT
+#                 code_filter = out_part.strip()
+
+#         # ================= PRODUCTION =================
+#         entries = ProductionEntry.objects.all()
+
+#         if item:
+#             entries = entries.filter(item__icontains=item)
+
+#         if operation:
+#             entries = entries.filter(operation__icontains=operation)
+
+#         # ❗ code_filter ka production me direct use nahi (no mapping)
+
+#         for e in entries:
+#             opno = (e.operation or "N/A").strip()
+#             lot = (e.lot_no or "N/A").split("|")[0]
+#             qty = safe_float(e.prod_qty)
+
+#             result[opno][lot] += qty
+
+#         # ================= GRN =================
+#         grn_queryset = JobworkInwardChallanTable.objects.all()
+
+#         if item:
+#             grn_queryset = grn_queryset.filter(ItemCode__icontains=item)
+
+#         # if operation:
+#         #     grn_queryset = grn_queryset.filter(
+#         #         ParticularNatureOfProcess__icontains=operation
+#         #     )
+#         if operation:
+#             grn_queryset = grn_queryset.filter(
+#                 FGPartCode__icontains=operation
+#             )
+#         if code_filter:
+#             # ✅ MATCH FGPartCode like:
+#             # PFFGFG1001-gr1FGFG1001
+#             grn_queryset = grn_queryset.filter(
+#                 FGPartCode__icontains=code_filter.split("-")[0]
+#             )
+
+#         for row in grn_queryset:
+#             fg_part = row.FGPartCode or "N/A"
+#             heat_no = row.HeatNo or "N/A"
+#             grn_qty = safe_float(row.GRNQty)
+
+#             parts = [p.strip() for p in fg_part.split("|")]
+
+#             if len(parts) >= 2:
+#                 op_key = f"{parts[0]}|{parts[1]}"
+#             else:
+#                 op_key = fg_part.strip()
+
+#             result[op_key][heat_no] += grn_qty
+
+#         return Response({
+#             "item": item,
+#             "operation": operation,
+#             "code_filter": code_filter,
+#             "data": result
+#         })
+
+
+def safe_float(value):
+    try:
+        return float(value)
+    except:
+        return 0.0
+
+
+class ProductionByOutAndInPart(APIView):
+
+    def get(self, request):
+        out_part = request.query_params.get("out_part")
+
+        result = defaultdict(lambda: defaultdict(float))
+
+        item = None
+        op_no = None
+
+        # ================= PARSE =================
+        if out_part:
+            out_part = out_part.replace('"', '').strip()
+
+            if "|" in out_part:
+                parts = [p.strip() for p in out_part.split("|")]
+
+                # ✅ ITEM
+                item = parts[0].split("-")[0].strip()
+
+                # ✅ OP NO (MOST IMPORTANT)
+                if "OP:" in out_part:
+                    try:
+                        op_no = out_part.split("OP:")[1].split("|")[0].strip()
+                    except:
+                        pass
+
+        # ================= PRODUCTION =================
+        entries = ProductionEntry.objects.all()
+
+        if item:
+            entries = entries.filter(item__icontains=item)
+
+        # ❗ OP filter not applied (no OP field in ProductionEntry)
+
+        for e in entries:
+            op = (e.operation or "N/A").strip()
+            lot = (e.lot_no or "N/A").split("|")[0]
+            qty = safe_float(e.prod_qty)
+
+            result[op][lot] += qty
+
+        # ================= GRN =================
+        grn_queryset = JobworkInwardChallanTable.objects.all()
+
+        if item:
+            grn_queryset = grn_queryset.filter(ItemCode__icontains=item)
+
+        # 🔥 MAIN FILTER (ONLY OP NO)
+        if op_no:
+            grn_queryset = grn_queryset.filter(
+                FGPartCode__startswith=op_no
+            )
+
+        for row in grn_queryset:
+            fg_part = row.FGPartCode or "N/A"
+            heat_no = row.HeatNo or "N/A"
+            grn_qty = safe_float(row.GRNQty)
+
+            parts = [p.strip() for p in fg_part.split("|")]
+
+            if len(parts) >= 2:
+                key = f"{parts[0]}|{parts[1]}"
+            else:
+                key = fg_part.strip()
+
+            result[key][heat_no] += grn_qty
+
+        return Response({
+            "item": item,
+            "op_no": op_no,
+            "data": result
+        })

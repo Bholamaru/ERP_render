@@ -102,3 +102,158 @@ class ScheduleMonthFilterAPIView(APIView):
             "message": "Filtered data fetched successfully",
             "data": serializer.data
         }, status=status.HTTP_200_OK)
+    
+from django.db.models import Sum
+from django.db.models.functions import TruncMonth
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from datetime import datetime
+from django.db.models.functions import Coalesce
+from Sales.models import InvoiceItemdetails
+
+
+# class MonthWiseInvoiceReportAPIView(APIView):
+
+#     def get(self, request):
+#         month = request.query_params.get("month")  # example: 4
+#         year = request.query_params.get("year")    # example: 2026
+
+#         # Validation
+#         if not month or not year:
+#             return Response(
+#                 {
+#                     "error": "month and year are required"
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         try:
+#             month = int(month)
+#             year = int(year)
+#         except ValueError:
+#             return Response(
+#                 {
+#                     "error": "month and year must be integer"
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         # Main Query
+#         data = (
+#             InvoiceItemdetails.objects
+#             .filter(
+#                 invoice__invoice_Date__month=month,
+#                 invoice__invoice_Date__year=year
+#             )
+#             .values(
+#                 'part_no',
+#                 'part_code',
+#                 'description'
+#             )
+#             .annotate(
+#                 total_inv_qty=Sum('inv_qty')
+#             )
+#             .order_by('part_no')
+#         )
+
+#         return Response(
+#             {
+#                 "message": "Month wise invoice data fetched successfully",
+#                 "month": month,
+#                 "year": year,
+#                 "data": data
+#             },
+#             status=status.HTTP_200_OK
+#         )
+
+
+
+from django.db.models import Sum, IntegerField, Value
+class MonthWiseInvoiceReportAPIView(APIView):
+    def get(self, request):
+        month = request.query_params.get("month")
+        year = request.query_params.get("year")
+
+        if not month or not year:
+            return Response(
+                {
+                    "error": "month and year are required"
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    
+        schedule_data = (
+            ProductionSchedule.objects
+            .filter(
+                schedule_month__month_no=month,
+                schedule_month__year_no=year
+            )
+            .values(
+                'item_no',
+                'item_code',
+                'item_description'
+            )
+            .annotate(
+                total_sch_qty=Coalesce(
+                    Sum('sch_qty', output_field=IntegerField()),
+                    Value(0)
+                )
+            )
+        )
+
+        final_data = []
+
+        for schedule in schedule_data:
+
+            item_no = schedule['item_no']
+            item_code = schedule['item_code']
+            item_description = schedule['item_description']
+            total_sch_qty = schedule['total_sch_qty'] or 0
+
+            # ============================
+            # Invoice Qty Total
+            # ============================
+            invoice_qty = (
+                InvoiceItemdetails.objects
+                .filter(
+                    invoice__invoice_Date__month=month,
+                    invoice__invoice_Date__year=year,
+                    part_no=item_no,
+                    part_code=item_code,
+                    description=item_description
+                )
+                .aggregate(
+                    total_inv_qty=Coalesce(
+                        Sum('inv_qty'),
+                        Value(0)
+                    )
+                )
+            )
+
+            total_inv_qty = invoice_qty['total_inv_qty'] or 0
+
+            # ============================
+            # Balance Qty
+            # ============================
+            bal_qty = int(total_sch_qty) - int(total_inv_qty)
+
+            final_data.append({
+                "item_no": item_no,
+                "item_code": item_code,
+                "item_description": item_description,
+                "sch_qty": total_sch_qty,
+                "total_inv_qty": total_inv_qty,
+                "bal_qty": bal_qty
+            })
+
+        return Response(
+            {
+                "message": "Month wise balance report fetched successfully",
+                "month": month,
+                "year": year,
+                "data": final_data
+            },
+            status=status.HTTP_200_OK
+        )

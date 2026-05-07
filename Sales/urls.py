@@ -91,4 +91,6 @@ urlpatterns=router.urls+[
     path('customer-po-amendment/', CustomerPoAmendmentAPIView.as_view(),name='customer-po-amendment-post-get'),
     path('customer-po-amd-no/', GenerateCustomerPoAmdNo.as_view(), name='generate-customre-po-amd-no'),
 
+    path('outwardchallan/fg/stock/',ProductionByOutAndInPart.as_view(),name='outchallan-fg-stockfrom-wip-okqty'),
+
 ]

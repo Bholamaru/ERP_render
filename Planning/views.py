@@ -169,11 +169,114 @@ from Sales.models import InvoiceItemdetails
 
 
 
+# from django.db.models import Sum, IntegerField, Value
+# class MonthWiseInvoiceReportAPIView(APIView):
+#     def get(self, request):
+#         month = request.query_params.get("month")
+#         year = request.query_params.get("year")
+
+#         if not month or not year:
+#             return Response(
+#                 {
+#                     "error": "month and year are required"
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+    
+#         schedule_data = (
+#             ProductionSchedule.objects
+#             .filter(
+#                 schedule_month__month_no=month,
+#                 schedule_month__year_no=year
+#             )
+#             .values(
+#                 'item_no',
+#                 'item_code',
+#                 'item_description'
+#             )
+#             .annotate(
+#                 total_sch_qty=Coalesce(
+#                     Sum('sch_qty', output_field=IntegerField()),
+#                     Value(0)
+#                 )
+#             )
+#         )
+
+#         final_data = []
+
+#         for schedule in schedule_data:
+
+#             item_no = schedule['item_no']
+#             item_code = schedule['item_code']
+#             item_description = schedule['item_description']
+#             total_sch_qty = schedule['total_sch_qty'] or 0
+
+#             # ============================
+#             # Invoice Qty Total
+#             # ============================
+#             invoice_qty = (
+#                 InvoiceItemdetails.objects
+#                 .filter(
+#                     invoice__invoice_Date__month=month,
+#                     invoice__invoice_Date__year=year,
+#                     part_no=item_no,
+#                     part_code=item_code,
+#                     description=item_description
+#                 )
+#                 .aggregate(
+#                     total_inv_qty=Coalesce(
+#                         Sum('inv_qty'),
+#                         Value(0)
+#                     )
+#                 )
+#             )
+
+#             total_inv_qty = invoice_qty['total_inv_qty'] or 0
+
+#             # ============================
+#             # Balance Qty
+#             # ============================
+#             bal_qty = int(total_sch_qty) - int(total_inv_qty)
+
+#             final_data.append({
+#                 "item_no": item_no,
+#                 "item_code": item_code,
+#                 "item_description": item_description,
+#                 "sch_qty": total_sch_qty,
+#                 "total_inv_qty": total_inv_qty,
+#                 "bal_qty": bal_qty
+#             })
+
+#         return Response(
+#             {
+#                 "message": "Month wise balance report fetched successfully",
+#                 "month": month,
+#                 "year": year,
+#                 "data": final_data
+#             },
+#             status=status.HTTP_200_OK
+#         )
 from django.db.models import Sum, IntegerField, Value
+from django.db.models.functions import Coalesce
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from datetime import date, timedelta
+import calendar
+
+
 class MonthWiseInvoiceReportAPIView(APIView):
+
     def get(self, request):
+
         month = request.query_params.get("month")
         year = request.query_params.get("year")
+
+        # =========================================
+        # Validation
+        # =========================================
 
         if not month or not year:
             return Response(
@@ -183,7 +286,72 @@ class MonthWiseInvoiceReportAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-    
+        try:
+            month = int(month)
+            year = int(year)
+
+        except ValueError:
+            return Response(
+                {
+                    "error": "month and year must be integer"
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # =========================================
+        # Days Completed (Exclude Sundays)
+        # =========================================
+
+        today = date.today()
+
+        start_date = date(year, month, 1)
+
+        # Current month
+        if today.year == year and today.month == month:
+            end_date = today
+
+        # Old/Future month
+        else:
+            last_day = calendar.monthrange(year, month)[1]
+            end_date = date(year, month, last_day)
+
+        total_working_days = 0
+
+        current_date = start_date
+
+        while current_date <= end_date:
+
+            # Sunday = 6
+            if current_date.weekday() != 6:
+                total_working_days += 1
+
+            current_date += timedelta(days=1)
+
+        # =========================================
+        # Total Working Days From Master
+        # =========================================
+
+        month_master = ScheduleMonthMaster.objects.filter(
+            month_no=str(month),
+            year_no=str(year)
+        ).first()
+
+        total_month_days = (
+            int(month_master.w_days)
+            if month_master and month_master.w_days
+            else 0
+        )
+
+        # =========================================
+        # Remaining Days
+        # =========================================
+
+        days_rem = total_month_days - total_working_days
+
+        # =========================================
+        # Schedule Data
+        # =========================================
+
         schedule_data = (
             ProductionSchedule.objects
             .filter(
@@ -201,20 +369,27 @@ class MonthWiseInvoiceReportAPIView(APIView):
                     Value(0)
                 )
             )
+            .order_by('item_no')
         )
 
         final_data = []
+
+        # =========================================
+        # Loop Data
+        # =========================================
 
         for schedule in schedule_data:
 
             item_no = schedule['item_no']
             item_code = schedule['item_code']
             item_description = schedule['item_description']
+
             total_sch_qty = schedule['total_sch_qty'] or 0
 
-            # ============================
-            # Invoice Qty Total
-            # ============================
+            # =========================================
+            # Invoice Qty
+            # =========================================
+
             invoice_qty = (
                 InvoiceItemdetails.objects
                 .filter(
@@ -234,18 +409,74 @@ class MonthWiseInvoiceReportAPIView(APIView):
 
             total_inv_qty = invoice_qty['total_inv_qty'] or 0
 
-            # ============================
+            # =========================================
             # Balance Qty
-            # ============================
+            # =========================================
+
             bal_qty = int(total_sch_qty) - int(total_inv_qty)
 
+            # =========================================
+            # Current Average
+            # =========================================
+
+            if total_working_days > 0:
+                cur_avg = round(
+                    total_inv_qty / total_working_days,
+                    2
+                )
+            else:
+                cur_avg = 0
+
+            # =========================================
+            # Ask Rate
+            # =========================================
+
+            if days_rem > 0:
+                ask_rate = round(
+                    bal_qty / days_rem,
+                    2
+                )
+            else:
+                ask_rate = 0
+
+            # =========================================
+            # Status Percentage
+            # =========================================
+
+            if total_sch_qty > 0:
+                status_percentage = round(
+                    (total_inv_qty / total_sch_qty) * 100,
+                    2
+                )
+            else:
+                status_percentage = 0
+
+            # =========================================
+            # Final Response Data
+            # =========================================
+
             final_data.append({
+
                 "item_no": item_no,
                 "item_code": item_code,
                 "item_description": item_description,
+
+                "W_Days": total_month_days,
+                "Days_Comp": total_working_days,
+                "Days_Rem": days_rem,
+
                 "sch_qty": total_sch_qty,
+
                 "total_inv_qty": total_inv_qty,
-                "bal_qty": bal_qty
+
+                "Cur_Avg": cur_avg,
+
+                "bal_qty": bal_qty,
+
+                "Ask_Rate": ask_rate,
+
+                # New Field
+                "status": f"{status_percentage}%"
             })
 
         return Response(

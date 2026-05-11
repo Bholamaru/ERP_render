@@ -727,11 +727,7 @@ class SalesOrderSearchAPIView(APIView):
 
         queryset = queryset.distinct().order_by('-id')
 
-        serializer = NewSalesOrderSerializer(
-            queryset,
-            many=True
-        )
-
+        serializer = NewSalesOrderSerializer(queryset, many=True)
         return Response(
             {
                 "message": "Data fetched successfully",
@@ -740,3 +736,95 @@ class SalesOrderSearchAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )
+
+
+from All_Masters.models import BOMItem,ItemTable
+from Production.models import ProductionEntry
+from django.db.models import Sum, F, Value, FloatField
+from django.db.models.functions import Cast, Coalesce
+from collections import defaultdict
+
+def safe_float(value):
+    try:
+        return float(value)
+    except:
+        return 0
+class LastOperationProdQtyAPI(APIView):
+
+    def get(self, request):
+        query = request.query_params.get("q", "").strip()
+        if not query:
+            return Response(
+                {"error": 'Search query "q" is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        item = ItemTable.objects.filter(
+            Q(Part_Code__icontains=query) |
+            Q(part_no__icontains=query) |
+            Q(Name_Description__icontains=query)
+        ).first()
+
+        if not item:
+            return Response({"error": "Item not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        bom_items = BOMItem.objects.filter(item=item)
+
+        last_op_no = -1
+        last_bom = None
+
+        # 🔥 Find LAST OPNo
+        for bom in bom_items:
+            if not bom.OPNo:
+                continue
+            try:
+                op_int = int(bom.OPNo.strip())
+            except ValueError:
+                continue
+
+            if op_int > last_op_no:
+                last_op_no = op_int
+                last_bom = bom
+
+        if not last_bom:
+            return Response({"error": "No valid OP found"}, status=status.HTTP_404_NOT_FOUND)
+
+        # 🔥 Get production entries for LAST OP
+        prod_entries = ProductionEntry.objects.filter(
+            item__icontains=item.Part_Code,
+            operation__startswith=last_bom.OPNo
+        )
+
+        lot_map = defaultdict(float)
+        total_prod_qty = 0.0
+
+        for e in prod_entries:
+            lot = (e.lot_no or "").split("|")[0].strip()
+            qty = safe_float(e.prod_qty or 0)
+
+            lot_map[lot] += qty
+            total_prod_qty += qty
+
+        lot_list = [
+            {
+                "lot_no": lot,
+                "prod_qty": round(qty, 3)
+            }
+            for lot, qty in lot_map.items()
+        ]
+
+        return Response(
+            {
+                "last_operation": {
+                    "part_code": item.Part_Code,
+                    "part_no": item.part_no,
+                    "Name_Description": item.Name_Description,
+                    "OPNo": last_bom.OPNo,
+                    "Operation": last_bom.Operation,
+                    "prod_qty": round(total_prod_qty, 3),
+                    "lots": lot_list
+                }
+            },
+            status=status.HTTP_200_OK
+        )
+

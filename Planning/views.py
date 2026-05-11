@@ -6,6 +6,10 @@ from rest_framework.response import Response
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 
+from django.db.models import Q
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
 from .models import *
 from .serializers import *
 
@@ -681,3 +685,58 @@ class CustomerItemListView(APIView):
             "data": serializer.data
         }, status=status.HTTP_200_OK)
     
+
+
+from Sales.models import NewSalesOrder
+from Sales.serializers import NewSalesOrderSerializer
+
+class SalesOrderSearchAPIView(APIView):
+
+    def get(self, request):
+
+        customer = request.GET.get('customer')
+        item_no = request.GET.get('item_no')
+        item_code = request.GET.get('item_code')
+        item_description = request.GET.get('item_description')
+
+        queryset = NewSalesOrder.objects.all()
+
+        # Customer filter
+        if customer:
+            queryset = queryset.filter(
+                customer__icontains=customer
+            )
+
+        # Item No filter
+        if item_no:
+            queryset = queryset.filter(
+                item__item_no__icontains=item_no
+            )
+
+        # Item Code filter
+        if item_code:
+            queryset = queryset.filter(
+                item__item_code__icontains=item_code
+            )
+
+        # Item Description filter
+        if item_description:
+            queryset = queryset.filter(
+                item__item_description__icontains=item_description
+            )
+
+        queryset = queryset.distinct().order_by('-id')
+
+        serializer = NewSalesOrderSerializer(
+            queryset,
+            many=True
+        )
+
+        return Response(
+            {
+                "message": "Data fetched successfully",
+                "count": queryset.count(),
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )

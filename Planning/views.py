@@ -667,3 +667,17 @@ class DispatchPlanAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )
+    
+
+
+from All_Masters.models import Item
+class CustomerItemListView(APIView):
+    def get(self, request):
+        customers = Item.objects.filter(type='Customer')
+        serializer = ItemSerializer(customers, many=True)
+        return Response({
+            "message": "Customer type data fetched successfully",
+            "count": customers.count(),
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
+    

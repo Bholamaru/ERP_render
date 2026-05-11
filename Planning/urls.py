@@ -14,4 +14,5 @@ urlpatterns = [
 
     path('dispatch-plan/',DispatchPlanAPIView.as_view(),name='dispatch-plan'),
     path('dispatch-plan/<int:pk>/',DispatchPlanAPIView.as_view(),name='dispatch-plan-update-delete'),
+    path('customer/list/',CustomerItemListView.as_view(),name='Customer-list'),
 ]

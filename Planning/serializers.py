@@ -22,3 +22,10 @@ class DispatchPlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = DispatchPlan
         fields = '__all__'
+
+
+from All_Masters.models import Item       
+class ItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Item
+        fields = "__all__"

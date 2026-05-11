@@ -488,3 +488,182 @@ class MonthWiseInvoiceReportAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )
+    
+
+
+
+class UpdateItemWiseMinMaxAPIView(APIView):
+    def get(self, request , pk=None):
+        queryset = UpdateItemWiseMinMax.objects.all().order_by('-id')
+        serializer = UpdateItemWiseMinMaxSerializer(queryset,many=True)
+        return Response(
+            {
+                "message": "Data fetched successfully",
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+    # ✅ POST API
+    def post(self, request):
+        serializer = UpdateItemWiseMinMaxSerializer(
+            data=request.data
+        )
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "Data created successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            {
+                "errors": serializer.errors
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+    # ✅ PUT API
+    def put(self, request, pk):
+        try:
+            instance = UpdateItemWiseMinMax.objects.get(id=pk)
+        except UpdateItemWiseMinMax.DoesNotExist:
+            return Response(
+                {
+                    "error": "Data not found"
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = UpdateItemWiseMinMaxSerializer(
+            instance,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Data updated successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            {
+                "errors": serializer.errors
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+    # ✅ DELETE API
+    def delete(self, request, pk):
+        try:
+            instance = UpdateItemWiseMinMax.objects.get(id=pk)
+        except UpdateItemWiseMinMax.DoesNotExist:
+            return Response(
+                {
+                    "error": "Data not found"
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+        instance.delete()
+        return Response(
+            {
+                "message": "Data deleted successfully"
+            },
+            status=status.HTTP_200_OK
+        )
+    
+
+
+class DispatchPlanAPIView(APIView):
+
+    # ✅ GET API
+    def get(self, request , pk=None):
+        queryset = DispatchPlan.objects.all().order_by('-id')
+        serializer = DispatchPlanSerializer(queryset,many=True)
+        return Response(
+            {
+                "message": "Data fetched successfully",
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+    # ✅ POST API
+    def post(self, request):
+        serializer = DispatchPlanSerializer( data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "Data created successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+        return Response(
+            {
+                "errors": serializer.errors
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    # ✅ PUT API
+    def put(self, request, pk):
+        try:
+            instance = DispatchPlan.objects.get(id=pk)
+        except DispatchPlan.DoesNotExist:
+            return Response(
+                {
+                    "error": "Data not found"
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+        serializer = DispatchPlanSerializer(instance,data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "Data updated successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            {
+                "errors": serializer.errors
+            },
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+
+    #  DELETE API
+    def delete(self, request, pk):
+        try:
+            instance = DispatchPlan.objects.get(id=pk)
+        except DispatchPlan.DoesNotExist:
+            return Response(
+                {
+                    "error": "Data not found"
+                },
+                status=status.HTTP_404_NOT_FOUND
+            )
+        instance.delete()
+        return Response(
+            {
+                "message": "Data deleted successfully"
+            },
+            status=status.HTTP_200_OK
+        )

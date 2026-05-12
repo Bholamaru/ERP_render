@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'Quality',
     'Dashboard',
     'Planning',
+    'Account',
     
     
    

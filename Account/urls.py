@@ -5,4 +5,6 @@ from .views import *
 
 urlpatterns = [
     path('invoice/date-filter/',InvoiceDateFilterAPIView.as_view(),name='Sales-GSTinvoice-date-filter'),
+    path('pending-bill-grn/', PendingBillGrnlistAPIView.as_view(),name='pending-bill-grn'),
+    path('purchase-po-date-filter/', PurchasePODateFilterAPIView.as_view(), name='purchase-po-for-pendingbillgrn'),
 ]

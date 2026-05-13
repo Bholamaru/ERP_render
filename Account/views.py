@@ -6,6 +6,8 @@ from rest_framework.response import Response
 from rest_framework import status
 from datetime import datetime
 
+from .models import *
+from .serializers import *
 
 
 from Sales.models import Invoice
@@ -50,3 +52,80 @@ class InvoiceDateFilterAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )
+
+from datetime import datetime
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from Purchase.models import PurchasePO
+from Purchase.serializers import PurchasePOSerializer
+
+
+class PurchasePODateFilterAPIView(APIView):
+
+    def get(self, request):
+        from_date = request.GET.get('from_date')
+        to_date = request.GET.get('to_date')
+
+        queryset = PurchasePO.objects.all().order_by('-id')
+
+        # Filter by PoDate range
+        if from_date and to_date:
+            try:
+                from_date = datetime.strptime(from_date, "%Y-%m-%d").date()
+                to_date = datetime.strptime(to_date, "%Y-%m-%d").date()
+
+                queryset = queryset.filter(
+                    PoDate__range=[from_date, to_date]
+                )
+
+            except ValueError:
+                return Response(
+                    {
+                        "message": "Invalid date format. Use YYYY-MM-DD"
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        serializer = PurchasePOSerializer(queryset, many=True)
+
+        return Response(
+            {
+                "message": "Data fetched successfully",
+                "count": queryset.count(),
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )
+    
+
+
+
+class PendingBillGrnlistAPIView(APIView):
+    # GET ALL DATA
+    def get(self, request):
+        queryset = PendingBillGrnlist.objects.all().order_by('-id')
+        serializer = PendingBillGrnlistSerializer(queryset, many=True)
+
+        return Response({
+            "message": "Data fetched successfully",
+            "count": queryset.count(),
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)
+
+    # CREATE DATA
+    def post(self, request):
+        serializer = PendingBillGrnlistSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response({
+                "message": "Data created successfully",
+                "data": serializer.data
+            }, status=status.HTTP_201_CREATED)
+
+        return Response({
+            "message": "Validation error",
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)

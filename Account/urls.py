@@ -9,4 +9,5 @@ urlpatterns = [
     path('purchase-po-date-filter/', PurchasePODateFilterAPIView.as_view(), name='purchase-po-for-pendingbillgrn'),
     path('bill-register/', BillRegisterAPIView.as_view(), name='bill-register'),   
     path('bill-register/<int:pk>/', BillRegisterAPIView.as_view(), name='bill-register-detail'),
+    path('generate-bill-no/', GenerateBillNumberAPIView.as_view(), name='generate-bill-no'),
 ]

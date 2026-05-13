@@ -129,3 +129,95 @@ class PendingBillGrnlistAPIView(APIView):
             "message": "Validation error",
             "errors": serializer.errors
         }, status=status.HTTP_400_BAD_REQUEST)
+    
+
+
+
+
+class BillRegisterAPIView(APIView):
+    
+    def get(self, request, pk=None):
+
+        # SINGLE
+        if pk:
+            try:
+                obj = BillRegister.objects.get(id=pk)
+
+            except BillRegister.DoesNotExist:
+                return Response({
+                    "message": "Data not found"
+                }, status=status.HTTP_404_NOT_FOUND)
+
+            serializer = BillRegisterSerializer(obj)
+
+            return Response({
+                "message": "Single data fetched successfully",
+                "data": serializer.data
+            })
+
+        queryset = BillRegister.objects.all().order_by('-id')
+        serializer = BillRegisterSerializer(queryset, many=True)
+
+        return Response({
+            "message": "Data fetched successfully",
+            "count": queryset.count(),
+            "data": serializer.data
+        })
+
+    # POST
+    def post(self, request):
+        serializer = BillRegisterSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response({
+                "message": "Data created successfully",
+                "data": serializer.data
+            }, status=status.HTTP_201_CREATED)
+
+        return Response({
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    # PUT
+    def put(self, request, pk):
+        try:
+            obj = BillRegister.objects.get(id=pk)
+
+        except BillRegister.DoesNotExist:
+            return Response({
+                "message": "Data not found"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = BillRegisterSerializer(
+            obj,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response({
+                "message": "Data updated successfully",
+                "data": serializer.data
+            })
+
+        return Response({
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    # DELETE
+    def delete(self, request, pk):
+        try:
+            obj = BillRegister.objects.get(id=pk)
+
+        except BillRegister.DoesNotExist:
+            return Response({
+                "message": "Data not found"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        obj.delete()
+
+        return Response({
+            "message": "Data deleted successfully"
+        })

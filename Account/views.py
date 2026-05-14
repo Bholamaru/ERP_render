@@ -61,19 +61,65 @@ from Purchase.models import PurchasePO
 from Purchase.serializers import PurchasePOSerializer
 
 
+# class PurchasePODateFilterAPIView(APIView):
+
+#     def get(self, request):
+#         from_date = request.GET.get('from_date')
+#         to_date = request.GET.get('to_date')
+
+#         queryset = PurchasePO.objects.all().order_by('-id')
+
+#         # Filter by PoDate range
+#         if from_date and to_date:
+#             try:
+#                 from_date = datetime.strptime(from_date, "%Y-%m-%d").date()
+#                 to_date = datetime.strptime(to_date, "%Y-%m-%d").date()
+
+#                 queryset = queryset.filter(
+#                     PoDate__range=[from_date, to_date]
+#                 )
+
+#             except ValueError:
+#                 return Response(
+#                     {
+#                         "message": "Invalid date format. Use YYYY-MM-DD"
+#                     },
+#                     status=status.HTTP_400_BAD_REQUEST
+#                 )
+
+#         serializer = PurchasePOSerializer(queryset, many=True)
+
+#         return Response(
+#             {
+#                 "message": "Data fetched successfully",
+#                 "count": queryset.count(),
+#                 "data": serializer.data
+#             },
+#             status=status.HTTP_200_OK
+#         )
+ 
+
 class PurchasePODateFilterAPIView(APIView):
 
     def get(self, request):
+
         from_date = request.GET.get('from_date')
         to_date = request.GET.get('to_date')
 
         queryset = PurchasePO.objects.all().order_by('-id')
 
-        # Filter by PoDate range
+        # ✅ Date Filter
         if from_date and to_date:
             try:
-                from_date = datetime.strptime(from_date, "%Y-%m-%d").date()
-                to_date = datetime.strptime(to_date, "%Y-%m-%d").date()
+                from_date = datetime.strptime(
+                    from_date,
+                    "%Y-%m-%d"
+                ).date()
+
+                to_date = datetime.strptime(
+                    to_date,
+                    "%Y-%m-%d"
+                ).date()
 
                 queryset = queryset.filter(
                     PoDate__range=[from_date, to_date]
@@ -87,18 +133,62 @@ class PurchasePODateFilterAPIView(APIView):
                     status=status.HTTP_400_BAD_REQUEST
                 )
 
-        serializer = PurchasePOSerializer(queryset, many=True)
+        # ✅ Existing Bill Register PO + ItemCode
+        existing_pairs = set(
+            BillRegisterItem.objects.values_list(
+                'po_no',
+                'item_code'
+            )
+        )
+
+        final_data = []
+
+        for po in queryset:
+
+            # ✅ Correct ManyToMany field
+            po_items = po.Item_Detail_Enter.all()
+
+            filtered_items = []
+
+            for item in po_items:
+
+                pair = (po.PoNo, item.Item)
+
+                # ✅ Agar bill register me nahi hai
+                if pair not in existing_pairs:
+
+                    filtered_items.append({
+                        "id": item.id,
+                        "Item": item.Item,
+                        "ItemDescription": item.ItemDescription,
+                        "ItemSize": item.ItemSize,
+                        "Rate": item.Rate,
+                        "Disc": item.Disc,
+                        "Qty": item.Qty,
+                        "Unit": item.Unit,
+                        "Particular": item.Particular,
+                        "Mill_Name": item.Mill_Name,
+                        "DeliveryDt": item.DeliveryDt,
+                    })
+
+            # ✅ Agar items bache hain tabhi PO show karo
+            if filtered_items:
+
+                po_data = PurchasePOSerializer(po).data
+
+                # overwrite item details
+                po_data["item_details"] = filtered_items
+
+                final_data.append(po_data)
 
         return Response(
             {
                 "message": "Data fetched successfully",
-                "count": queryset.count(),
-                "data": serializer.data
+                "count": len(final_data),
+                "data": final_data
             },
             status=status.HTTP_200_OK
         )
-    
-
 
 
 class PendingBillGrnlistAPIView(APIView):

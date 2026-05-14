@@ -330,3 +330,64 @@ class GenerateBillNumberAPIView(APIView):
             return Response({
                 "error": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+
+
+from Store.models import InwardChallan2
+from Store.serializers import InwardChallanSerializer
+
+class InwardChallanDateFilterAPIView(APIView):
+    def get(self, request):
+        from_date = request.GET.get('from_date')
+        to_date = request.GET.get('to_date')
+        supplier_name = request.GET.get('supplier_name')
+
+        queryset = InwardChallan2.objects.all().order_by('-id')
+
+        if supplier_name:
+            queryset = queryset.filter(
+                SupplierName__icontains=supplier_name
+            )
+
+        if from_date and to_date:
+            try:
+                from_date_obj = datetime.strptime(
+                    from_date,
+                    "%Y-%m-%d"
+                ).date()
+
+                to_date_obj = datetime.strptime(
+                    to_date,
+                    "%Y-%m-%d"
+                ).date()
+
+                # ⚠ InwardDate is CharField
+                queryset = queryset.filter(
+                    InwardDate__range=[
+                        str(from_date_obj),
+                        str(to_date_obj)
+                    ]
+                )
+
+            except ValueError:
+
+                return Response(
+                    {
+                        "message": "Invalid date format. Use YYYY-MM-DD"
+                    },
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+        serializer = InwardChallanSerializer(
+            queryset,
+            many=True
+        )
+
+        return Response(
+            {
+                "message": "Data fetched successfully",
+                "count": queryset.count(),
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )

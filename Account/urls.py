@@ -10,4 +10,5 @@ urlpatterns = [
     path('bill-register/', BillRegisterAPIView.as_view(), name='bill-register'),   
     path('bill-register/<int:pk>/', BillRegisterAPIView.as_view(), name='bill-register-detail'),
     path('generate-bill-no/', GenerateBillNumberAPIView.as_view(), name='generate-bill-no'),
+    path('inwardchllan-date-fillter/',InwardChallanDateFilterAPIView.as_view(),name='Inward-challan-date-supplier-filter'),
 ]

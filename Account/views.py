@@ -391,3 +391,89 @@ class InwardChallanDateFilterAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )
+    
+
+
+class JobworkBillRegisterAPIView(APIView):
+    def get(self, request, pk=None):
+        try:
+            if pk:
+                obj = JobworkBillRegister.objects.get(id=pk)
+                serializer = JobworkBillRegisterSerializer(obj)
+
+                return Response({
+                    "message": "Data fetched successfully",
+                    "data": serializer.data
+                }, status=status.HTTP_200_OK)
+
+            queryset = JobworkBillRegister.objects.all().order_by('-id')
+            serializer = JobworkBillRegisterSerializer(queryset, many=True)
+
+            return Response({
+                "message": "Data fetched successfully",
+                "count": queryset.count(),
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+
+        except JobworkBillRegister.DoesNotExist:
+            return Response({
+                "message": "Data not found"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+    def post(self, request):
+        serializer = JobworkBillRegisterSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response({
+                "message": "Data created successfully",
+                "data": serializer.data
+            }, status=status.HTTP_201_CREATED)
+
+        return Response({
+            "message": "Validation error",
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    def put(self, request, pk):
+        try:
+            obj = JobworkBillRegister.objects.get(id=pk)
+
+        except JobworkBillRegister.DoesNotExist:
+            return Response({
+                "message": "Data not found"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        serializer = JobworkBillRegisterSerializer(
+            obj,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response({
+                "message": "Data updated successfully",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+
+        return Response({
+            "message": "Validation error",
+            "errors": serializer.errors
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request, pk):
+        try:
+            obj = JobworkBillRegister.objects.get(id=pk)
+
+        except JobworkBillRegister.DoesNotExist:
+            return Response({
+                "message": "Data not found"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        obj.delete()
+
+        return Response({
+            "message": "Data deleted successfully"
+        }, status=status.HTTP_200_OK)

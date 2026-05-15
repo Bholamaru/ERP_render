@@ -477,3 +477,23 @@ class JobworkBillRegisterAPIView(APIView):
         return Response({
             "message": "Data deleted successfully"
         }, status=status.HTTP_200_OK)
+    
+
+
+from .utils import create_jobwork_bill_no
+class GeneratejobworkBillNumberAPIView(APIView):
+    def get(self, request):
+        try:
+            bill_no = create_jobwork_bill_no()
+
+            return Response({
+                "message": "Bill number generated successfully",
+                "bill_no": bill_no
+            }, status=status.HTTP_200_OK)
+
+        except ValueError as e:
+
+            return Response({
+                "error": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        

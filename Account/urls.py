@@ -14,4 +14,5 @@ urlpatterns = [
 
     path('jobwork-bill-register/',JobworkBillRegisterAPIView.as_view(),name='jobwork-bill-register'),
     path('jobwork-bill-register/<int:pk>/', JobworkBillRegisterAPIView.as_view(),name='jobwork-bill-register-delete-update' ),
+    path('genrate-jobwork-bill-no/',GeneratejobworkBillNumberAPIView.as_view(),name='genrate-jobwork-billno'),
 ]

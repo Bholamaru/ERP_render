@@ -52,8 +52,6 @@ class BillRegister(models.Model):
 
 
 class BillRegisterItem(models.Model):
-
-    # FOREIGN KEY
     bill_register = models.ForeignKey(BillRegister,on_delete=models.CASCADE,related_name='items',blank=True,null=True)
     grn_no = models.CharField(max_length=200, blank=True, null=True)
     chall_no = models.CharField(max_length=200, blank=True, null=True)

@@ -497,3 +497,110 @@ class GeneratejobworkBillNumberAPIView(APIView):
                 "error": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         
+
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.template.loader import get_template
+from weasyprint import HTML
+from decimal import Decimal
+from .models import BillRegister
+
+
+def generate_billregister_pdf(request, pk):
+    bill = get_object_or_404(BillRegister, pk=pk)
+    items = bill.items.all()
+
+    sub_total = Decimal('0.00')
+    total_cgst = Decimal('0.00')
+    total_sgst = Decimal('0.00')
+    total_igst = Decimal('0.00')
+
+    for item in items:
+        qty = Decimal(item.grn_qty or 0)
+        rate = Decimal(item.rate or 0)
+        discount = Decimal(item.discount or 0)
+
+        item.sub_total = qty * rate
+        item.discount_amount = (item.sub_total * discount) / 100
+
+        sub_total += item.sub_total
+        total_cgst += Decimal(item.cgst_amt or 0)
+        total_sgst += Decimal(item.sgst_amt or 0)
+        total_igst += Decimal(item.igst_amt or 0)
+
+    grand_total = (
+        sub_total
+        + total_cgst
+        + total_sgst
+        + total_igst
+    )
+
+    context = {
+        "bill": bill,
+        "items": items,
+        "sub_total": sub_total,
+        "total_cgst": total_cgst,
+        "total_sgst": total_sgst,
+        "total_igst": total_igst,
+        "grand_total": grand_total,
+    }
+
+    template = get_template("bill_register_pdf.html")
+    html_content = template.render(context)
+
+    pdf_file = HTML(string=html_content).write_pdf()
+
+    response = HttpResponse(pdf_file, content_type="application/pdf")
+    response["Content-Disposition"] = (
+        f'inline; filename="bill_register_{bill.no}.pdf"'
+    )
+
+    return response
+
+
+
+from rest_framework.decorators import api_view
+
+
+
+
+@api_view(['GET'])
+def generate_jobwork_pdf(request, id):
+
+    grn_detail = get_object_or_404(
+        InwardChallan2.objects.prefetch_related(
+            'InwardChallanTable',
+             'InwardChallanGSTDetails'  
+        ),
+        id=id
+    )
+
+    grn_items = grn_detail.InwardChallanTable.all()
+    gst_items = grn_detail.InwardChallanGSTDetails.all()
+
+    template = get_template('Jobwork.html')
+
+    html_content = template.render({
+        'grn_detail': grn_detail,
+        'grn_items': grn_items,
+        'gst_items': gst_items
+    })
+
+    pdf_file = HTML(
+        string=html_content,
+        base_url=request.build_absolute_uri('/')
+    ).write_pdf()
+
+    response = HttpResponse(
+        pdf_file,
+        content_type='application/pdf'
+    )
+
+    response['Content-Disposition'] = (
+        f'inline; filename="jobwork_grn_{id}.pdf"'
+    )
+
+    return response
+
+
+

@@ -17,5 +17,5 @@ urlpatterns = [
     path('genrate-jobwork-bill-no/',GeneratejobworkBillNumberAPIView.as_view(),name='genrate-jobwork-billno'),
     path("bill-register-pdf/<int:pk>/",  generate_billregister_pdf,  name="Purchase-bill-register-pdf"),
     path('generate-jobworkbill-pdf/<int:id>/',generate_jobwork_pdf, name='generate-grn-pdf'),
-   
+   path("jobwork-bill-pdf/<int:pk>/", generate_jobwork_bill_pdf, name="generate_jobwork_bill_pdf"),
 ]

@@ -603,4 +603,65 @@ def generate_jobwork_pdf(request, id):
     return response
 
 
+from decimal import Decimal
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.template.loader import get_template
+from weasyprint import HTML
 
+from .models import JobworkBillRegister
+
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.template.loader import get_template
+from weasyprint import HTML
+
+from .models import JobworkBillRegister
+
+
+def generate_jobwork_bill_pdf(request, pk):
+
+    bill = get_object_or_404(JobworkBillRegister, pk=pk)
+
+    items = bill.items.all()
+
+    context = {
+        "bill": bill,
+        "items": items,
+
+        # Direct values from model
+        "sub_total": bill.sub_total,
+        "total_discount": bill.dis_total,
+
+        "total_cgst": bill.cgst_total,
+        "total_sgst": bill.sgst_total,
+        "total_igst": bill.igst_total,
+
+        "total_gst": bill.total_tax,
+
+        "other_charges": bill.other_charge,
+
+        "grand_total": bill.final_amount,
+    }
+
+    template = get_template(
+        "jobwork_bill_register_pdf.html"
+    )
+
+    html_content = template.render(context)
+
+    pdf_file = HTML(
+        string=html_content,
+        base_url=request.build_absolute_uri("/")
+    ).write_pdf()
+
+    response = HttpResponse(
+        pdf_file,
+        content_type="application/pdf"
+    )
+
+    response["Content-Disposition"] = (
+        f'inline; filename="jobwork_bill_{bill.bill_no}.pdf"'
+    )
+
+    return response

@@ -728,3 +728,62 @@ def generate_jobwork_bill_pdf(request, pk):
     )
 
     return response
+
+
+
+from Store.models import (
+    GrnGenralDetail,
+    NewGrnList,
+    GrnGst,
+    GrnGstTDC,
+    RefTC
+)
+
+
+@api_view(['GET'])
+def generate_purchase_grn_pdf(request, id):
+
+    # MAIN GRN DETAIL
+    grn_detail = get_object_or_404(
+        GrnGenralDetail.objects.prefetch_related(
+            'NewGrnList',
+            'GrnGst',
+            'GrnGstTDC',
+            'RefTC'
+        ),
+        id=id
+    )
+
+    grn_items = grn_detail.NewGrnList.all()
+
+    gst_items = grn_detail.GrnGst.all()
+
+    tax_detail = grn_detail.GrnGstTDC.first()
+    ref_tc_items = grn_detail.RefTC.all()
+    template = get_template('PurchaseBill.html')
+
+
+    html_content = template.render({
+        'grn_detail': grn_detail,
+        'grn_items': grn_items,
+        'gst_items': gst_items,
+        'tax_detail': tax_detail,
+        'ref_tc_items': ref_tc_items,
+    })
+
+    pdf_file = HTML(
+        string=html_content,
+        base_url=request.build_absolute_uri('/')
+    ).write_pdf()
+
+    # RESPONSE
+    response = HttpResponse(
+        pdf_file,
+        content_type='application/pdf'
+    )
+
+    response['Content-Disposition'] = (
+        f'inline; filename="Purchase_GRN_{id}.pdf"'
+    )
+
+    return response

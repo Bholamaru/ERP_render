@@ -18,4 +18,5 @@ urlpatterns = [
     path("bill-register-pdf/<int:pk>/",  generate_billregister_pdf,  name="Purchase-bill-register-pdf"),
     path('generate-jobworkbill-pdf/<int:id>/',generate_jobwork_pdf, name='generate-Inwardchallan-pdf'),
    path("jobwork-bill-pdf/<int:pk>/", generate_jobwork_bill_pdf, name="generate_jobwork_bill_pdf"),
+   path('purchasebillpdf/<int:id>/', generate_purchase_grn_pdf, name='purchase-grn-pdf'  ),
 ]

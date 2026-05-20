@@ -53,27 +53,28 @@ class InvoiceDateFilterAPIView(APIView):
             status=status.HTTP_200_OK
         )
 
-from datetime import datetime
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from Purchase.models import PurchasePO
-from Purchase.serializers import PurchasePOSerializer
-
 
 # class PurchasePODateFilterAPIView(APIView):
 
 #     def get(self, request):
+
 #         from_date = request.GET.get('from_date')
 #         to_date = request.GET.get('to_date')
 
 #         queryset = PurchasePO.objects.all().order_by('-id')
 
-#         # Filter by PoDate range
+#         # ✅ Date Filter
 #         if from_date and to_date:
 #             try:
-#                 from_date = datetime.strptime(from_date, "%Y-%m-%d").date()
-#                 to_date = datetime.strptime(to_date, "%Y-%m-%d").date()
+#                 from_date = datetime.strptime(
+#                     from_date,
+#                     "%Y-%m-%d"
+#                 ).date()
+
+#                 to_date = datetime.strptime(
+#                     to_date,
+#                     "%Y-%m-%d"
+#                 ).date()
 
 #                 queryset = queryset.filter(
 #                     PoDate__range=[from_date, to_date]
@@ -87,28 +88,81 @@ from Purchase.serializers import PurchasePOSerializer
 #                     status=status.HTTP_400_BAD_REQUEST
 #                 )
 
-#         serializer = PurchasePOSerializer(queryset, many=True)
+#         # ✅ Existing Bill Register PO + ItemCode
+#         existing_pairs = set(
+#             BillRegisterItem.objects.values_list(
+#                 'po_no',
+#                 'item_code'
+#             )
+#         )
+
+#         final_data = []
+
+#         for po in queryset:
+
+#             # ✅ Correct ManyToMany field
+#             po_items = po.Item_Detail_Enter.all()
+
+#             filtered_items = []
+
+#             for item in po_items:
+
+#                 pair = (po.PoNo, item.Item)
+
+#                 # ✅ Agar bill register me nahi hai
+#                 if pair not in existing_pairs:
+
+#                     filtered_items.append({
+#                         "id": item.id,
+#                         "Item": item.Item,
+#                         "ItemDescription": item.ItemDescription,
+#                         "ItemSize": item.ItemSize,
+#                         "Rate": item.Rate,
+#                         "Disc": item.Disc,
+#                         "Qty": item.Qty,
+#                         "Unit": item.Unit,
+#                         "Particular": item.Particular,
+#                         "Mill_Name": item.Mill_Name,
+#                         "DeliveryDt": item.DeliveryDt,
+#                     })
+
+#             # ✅ Agar items bache hain tabhi PO show karo
+#             if filtered_items:
+
+#                 po_data = PurchasePOSerializer(po).data
+
+#                 # overwrite item details
+#                 po_data["item_details"] = filtered_items
+
+#                 final_data.append(po_data)
 
 #         return Response(
 #             {
 #                 "message": "Data fetched successfully",
-#                 "count": queryset.count(),
-#                 "data": serializer.data
+#                 "count": len(final_data),
+#                 "data": final_data
 #             },
 #             status=status.HTTP_200_OK
 #         )
- 
 
-class PurchasePODateFilterAPIView(APIView):
+
+from datetime import datetime
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from Store.models import GrnGenralDetail
+from Store.serializers import GrnGenralDetailSerializer
+
+class GrnDateFilterAPIView(APIView):
 
     def get(self, request):
 
         from_date = request.GET.get('from_date')
         to_date = request.GET.get('to_date')
 
-        queryset = PurchasePO.objects.all().order_by('-id')
+        queryset = GrnGenralDetail.objects.all().order_by('-id')
 
-        # ✅ Date Filter
+        # ✅ GRN Date Filter
         if from_date and to_date:
             try:
                 from_date = datetime.strptime(
@@ -122,7 +176,7 @@ class PurchasePODateFilterAPIView(APIView):
                 ).date()
 
                 queryset = queryset.filter(
-                    PoDate__range=[from_date, to_date]
+                    GrnDate__range=[from_date, to_date]
                 )
 
             except ValueError:
@@ -143,43 +197,47 @@ class PurchasePODateFilterAPIView(APIView):
 
         final_data = []
 
-        for po in queryset:
+        for grn in queryset:
 
-            # ✅ Correct ManyToMany field
-            po_items = po.Item_Detail_Enter.all()
-
+            # ✅ GRN Item Filter
             filtered_items = []
 
-            for item in po_items:
+            grn_items = grn.NewGrnList.all()
 
-                pair = (po.PoNo, item.Item)
+            for item in grn_items:
 
-                # ✅ Agar bill register me nahi hai
+                pair = (item.PoNo, item.ItemNoCode)
+
+                # ✅ Agar Bill Register me nahi hai
                 if pair not in existing_pairs:
 
                     filtered_items.append({
                         "id": item.id,
-                        "Item": item.Item,
-                        "ItemDescription": item.ItemDescription,
-                        "ItemSize": item.ItemSize,
+                        "PoNo": item.PoNo,
+                        "Date": item.Date,
+                        "ItemNoCode": item.ItemNoCode,
+                        "Description": item.Description,
                         "Rate": item.Rate,
-                        "Disc": item.Disc,
-                        "Qty": item.Qty,
-                        "Unit": item.Unit,
-                        "Particular": item.Particular,
-                        "Mill_Name": item.Mill_Name,
-                        "DeliveryDt": item.DeliveryDt,
+                        "PoQty": item.PoQty,
+                        "BalQty": item.BalQty,
+                        "ChalQty": item.ChalQty,
+                        "GrnQty": item.GrnQty,
+                        "ShortExcessQty": item.ShortExcessQty,
+                        "UnitCode": item.UnitCode,
+                        "Total": item.Total,
+                        "HeatNo": item.HeatNo,
+                        "MfgDate": item.MfgDate,
                     })
 
-            # ✅ Agar items bache hain tabhi PO show karo
+            # ✅ Agar filtered items hai tabhi GRN show karo
             if filtered_items:
 
-                po_data = PurchasePOSerializer(po).data
+                grn_data = GrnGenralDetailSerializer(grn).data
 
-                # overwrite item details
-                po_data["item_details"] = filtered_items
+                # overwrite item list
+                grn_data["NewGrnList"] = filtered_items
 
-                final_data.append(po_data)
+                final_data.append(grn_data)
 
         return Response(
             {
@@ -189,6 +247,11 @@ class PurchasePODateFilterAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )
+
+
+
+
+
 
 
 class PendingBillGrnlistAPIView(APIView):
@@ -578,7 +641,7 @@ def generate_jobwork_pdf(request, id):
     grn_items = grn_detail.InwardChallanTable.all()
     gst_items = grn_detail.InwardChallanGSTDetails.all()
 
-    template = get_template('Jobwork.html')
+    template = get_template('index.html')
 
     html_content = template.render({
         'grn_detail': grn_detail,

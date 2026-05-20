@@ -851,6 +851,8 @@ from rest_framework import serializers
 from .models import BOMItem, ItemTable
 
 class BOMItemSerializer(serializers.ModelSerializer):
+    tools = ToolManagementSerializer(many=True, read_only=True)
+
 
     class Meta:
         model = BOMItem
@@ -873,7 +875,24 @@ class BOMItemSerializer(serializers.ModelSerializer):
             'PieceRate',
             'OPRate',
             'BomPartDesc',
+            'tools',
         ]
+    
+    def create(self, validated_data):
+
+        tools_data = validated_data.pop('tools', [])
+
+        bom_item = BOMItem.objects.create(**validated_data)
+
+        for tool in tools_data:
+            ToolManagement.objects.create(
+                bom_item=bom_item,
+                **tool
+            )
+
+        return bom_item
+
+
     
 
 class ItemSearchSerializer2(serializers.ModelSerializer):

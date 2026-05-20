@@ -185,4 +185,5 @@ urlpatterns = [
     path('cycle/time/list' , Cycletimemasterlist.as_view(),name='life-cycle-time-list'),
     path("cycle/master/item/", Cyclemasterlistitem.as_view(), name='cycle-item-dropdown-list'),
 
+    path('tools/', ToolManagementAPIView.as_view(), name='tools-add-operation-wise'),
 ]

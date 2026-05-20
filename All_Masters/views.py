@@ -2340,3 +2340,48 @@ class Cyclemasterlistitem(APIView):
         }
 
         return Response(response_data, status=status.HTTP_200_OK)
+
+
+
+
+class ToolManagementAPIView(APIView):
+    def get(self, request, pk=None):
+
+        if pk:
+
+            try:
+                tool = ToolManagement.objects.get(id=pk)
+            except ToolManagement.DoesNotExist:
+                return Response(
+                    {"message": "Tool not found"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            serializer = ToolManagementSerializer(tool)
+
+        else:
+
+            tools = ToolManagement.objects.all().order_by('-id')
+            serializer = ToolManagementSerializer(tools, many=True)
+
+        return Response(serializer.data)
+
+    def post(self, request):
+
+        serializer = ToolManagementSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Tool Created Successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )

@@ -986,3 +986,14 @@ class ItemTransaction2(models.Model):
     ParticularProcess = models.CharField(max_length=255)
 
     
+
+class ToolManagement(models.Model):
+    bom_item = models.ForeignKey(BOMItem,related_name='tools',on_delete=models.CASCADE,blank=True,null=True)
+    tool_item = models.CharField(max_length=5000,blank=True,null=True)
+    tool_life = models.CharField(max_length=200,blank=True,null=True)
+    no_of_resharpening = models.CharField(max_length=200,blank=True,null=True)
+    total = models.CharField(max_length=200,blank=True,null=True)
+
+
+    def __str__(self):
+        return self.tool_item or "Tool"

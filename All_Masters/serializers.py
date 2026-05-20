@@ -638,14 +638,37 @@ class ItemPDFSerializer(serializers.ModelSerializer):
         ]
 
 
+class ToolManagementSerializer(serializers.ModelSerializer):
+
+    class Meta:
+        model = ToolManagement
+        fields = '__all__'
+
+
 
 from rest_framework import serializers
 from .models import BOMItem
 
 class BOMItemSerializer(serializers.ModelSerializer):
+    tools = ToolManagementSerializer(many=True, read_only=True)
     class Meta:
         model = BOMItem
         fields = '__all__'
+
+    def create(self, validated_data):
+
+        tools_data = validated_data.pop('tools', [])
+
+        bom_item = BOMItem.objects.create(**validated_data)
+
+        for tool in tools_data:
+            ToolManagement.objects.create(
+                bom_item=bom_item,
+                **tool
+            )
+
+        return bom_item
+
 
 
 

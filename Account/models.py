@@ -146,6 +146,12 @@ class JobworkBillRegisterItem(models.Model):
         return str(self.item_no)
 
 
+class GeneralLedgerMaster(models.Model):
+    gl_code  = models.CharField(max_length=200,blank=True,null=True)
+    gl_description = models.CharField(max_length=500,blank=True , null=True)
+    gl_category = models.CharField(max_length=200,blank=True,null=True)
+    user = models.CharField(max_length=200,blank=True,null=True)
+    
 
 
 

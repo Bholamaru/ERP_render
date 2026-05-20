@@ -787,3 +787,84 @@ def generate_purchase_grn_pdf(request, id):
     )
 
     return response
+
+
+
+class GeneralLedgerMasterAPIView(APIView):
+
+    # GET ALL / GET SINGLE
+    def get(self, request, pk=None):
+        if pk:
+            try:
+                obj = GeneralLedgerMaster.objects.get(id=pk)
+            except GeneralLedgerMaster.DoesNotExist:
+                return Response(
+                    {"message": "Data not found"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            serializer = GeneralLedgerMasterSerializer(obj)
+            return Response(serializer.data)
+
+        queryset = GeneralLedgerMaster.objects.all().order_by('-id')
+        serializer = GeneralLedgerMasterSerializer(queryset, many=True)
+        return Response(serializer.data)
+
+    # CREATE
+    def post(self, request):
+        serializer = GeneralLedgerMasterSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "General Ledger created successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # UPDATE
+    def put(self, request, pk):
+        try:
+            obj = GeneralLedgerMaster.objects.get(id=pk)
+        except GeneralLedgerMaster.DoesNotExist:
+            return Response(
+                {"message": "Data not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = GeneralLedgerMasterSerializer(
+            obj,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "General Ledger updated successfully",
+                    "data": serializer.data
+                }
+            )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # DELETE
+    def delete(self, request, pk):
+        try:
+            obj = GeneralLedgerMaster.objects.get(id=pk)
+        except GeneralLedgerMaster.DoesNotExist:
+            return Response(
+                {"message": "Data not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        obj.delete()
+
+        return Response(
+            {"message": "General Ledger deleted successfully"},
+            status=status.HTTP_200_OK
+        )

@@ -68,3 +68,9 @@ class JobworkBillRegisterSerializer(serializers.ModelSerializer):
             )
 
         return bill_register
+
+
+class GeneralLedgerMasterSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GeneralLedgerMaster
+        fields = '__all__'

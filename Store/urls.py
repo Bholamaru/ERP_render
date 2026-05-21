@@ -99,5 +99,6 @@ urlpatterns = [
     path('jobwork-inward-challan-pdf/<int:pk>/', views.generate_jobwork_inward_challan_pdf, name='jobwork_inward_challan_pdf'),
 
     path('gate/jobwork/purchase/pdf/',views.generate_dynamic_pdf, name='jobwork-purchasepo-pdf'),
+    path('gate-entry-wise-grn-data/', GateEntryGroupedAPIView.as_view(), name='all-gate-entry-data' ),
 
 ]

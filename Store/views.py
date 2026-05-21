@@ -4038,3 +4038,46 @@ def generate_dynamic_pdf(request):
         return HttpResponse(pdf, content_type='application/pdf')
 
     return HttpResponse("PO Not Found", status=404)
+
+
+
+from collections import defaultdict
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+
+class GateEntryGroupedAPIView(APIView):
+
+    def get(self, request):
+
+        queryset = GrnGenralDetail.objects.prefetch_related(
+            'NewGrnList',
+            'GrnGst',
+            'GrnGstTDC',
+            'RefTC'
+        ).all().order_by('-id')
+
+        serializer = GrnGenralDetailSerializer(queryset, many=True)
+
+        grouped_data = defaultdict(list)
+
+        for item in serializer.data:
+            gate_entry_no = item.get('GateEntryNo')
+
+            grouped_data[gate_entry_no].append(item)
+
+        final_data = []
+
+        for gate_entry_no, records in grouped_data.items():
+            final_data.append({
+                "GateEntryNo": gate_entry_no,
+                "data": records
+            })
+
+        return Response({
+            "status": True,
+            "count": len(final_data),
+            "results": final_data
+        }, status=status.HTTP_200_OK)

@@ -2385,3 +2385,60 @@ class ToolManagementAPIView(APIView):
             serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
+
+
+
+class ItemMasterFilteredAPIView(APIView):
+    def get(self, request):
+        # Exclude records where:
+        # main_group starts with FG or RM
+        # item_group starts with FG or RM
+
+        items = ItemTable.objects.exclude(
+            Q(main_group__istartswith='FG') |
+            Q(main_group__istartswith='RM') |
+            Q(item_group__istartswith='FG') |
+            Q(item_group__istartswith='RM')
+        ).prefetch_related(
+            'technical_specifications',
+            'npd_details'
+        ).select_related(
+            'item_master_data'
+        )
+
+        data = []
+
+        for item in items:    
+
+            
+
+                       
+
+            data.append({
+                "id": item.id,
+                "part_no": item.part_no,
+                "Part_Code": item.Part_Code,
+                "Name_Description": item.Name_Description,
+                "Unit_Code": item.Unit_Code,
+                "Rate": item.Rate,
+                "Item_Size": item.Item_Size,
+                "Heat_Treatment": item.Heat_Treatment,
+                "Color_Code": item.Color_Code,
+                "Length": item.Length,
+                "Shape": item.Shape,
+                "Metal_Type": item.Metal_Type,
+                "Store_Location": item.Store_Location,
+                "Route": item.Route,
+                "Finish_Weight": item.Finish_Weight,
+                "HSN_SAC_Code": item.HSN_SAC_Code,
+                "Drawing_No": item.Drawing_No,
+                "Note": item.Note,
+                "is_verified": item.is_verified,
+
+                })
+
+        return Response({
+            "status": True,
+            "count": len(data),
+            "data": data
+        }, status=status.HTTP_200_OK)

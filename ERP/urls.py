@@ -31,5 +31,6 @@ urlpatterns = [
     path('Dashboard/',include('Dashboard.urls')),
     path('Planning/',include('Planning.urls')),
     path('Account/',include('Account.urls')),
+    path('Maintenance/',include('Maintenance.urls')),
    
 ]+static(settings.MEDIA_URL,document_root=settings.MEDIA_ROOT)

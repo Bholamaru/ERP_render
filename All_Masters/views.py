@@ -2433,6 +2433,7 @@ class ItemMasterFilteredAPIView(APIView):
                 "HSN_SAC_Code": item.HSN_SAC_Code,
                 "Drawing_No": item.Drawing_No,
                 "Note": item.Note,
+                "Male":item.Male,
                 "is_verified": item.is_verified,
 
                 })

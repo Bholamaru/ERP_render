@@ -868,3 +868,225 @@ class GeneralLedgerMasterAPIView(APIView):
             {"message": "General Ledger deleted successfully"},
             status=status.HTTP_200_OK
         )
+    
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from Sales.models import *
+
+class HSNSummaryAPIView(APIView):
+
+    def get(self, request):
+
+        report_type = request.GET.get("type", "Sales")
+
+        hsn_summary = {}
+
+        # ======================================================
+        # COMMON FUNCTION
+        # ======================================================
+
+        def add_data(
+            hsn,
+            description="",
+            qty=0,
+            total_amt=0,
+            taxable=0,
+            cgst_amt=0,
+            sgst_amt=0,
+            igst_amt=0,
+            cess=0,
+            tcs_amt=0,
+            gst_per=0,
+            uom="NOS",
+            group_name="FG",
+            supply_type="GST Sales"
+        ):
+
+            if not hsn:
+                return
+
+            if hsn not in hsn_summary:
+                hsn_summary[hsn] = {
+                    "hsn_sac": hsn,
+                    "description": description,
+                    "type_of_supply": supply_type,
+                    "group": group_name,
+                    "uom": uom,
+                    "total_qty": 0,
+                    "total_amt": 0,
+                    "gst_percent": gst_per,
+                    "taxable_value": 0,
+                    "igst_amt": 0,
+                    "cgst_amt": 0,
+                    "sgst_amt": 0,
+                    "cess": 0,
+                    "tcs_amt": 0,
+                    "total_gst_amt": 0,
+                }
+
+            hsn_summary[hsn]["total_qty"] += float(qty or 0)
+            hsn_summary[hsn]["total_amt"] += float(total_amt or 0)
+            hsn_summary[hsn]["taxable_value"] += float(taxable or 0)
+            hsn_summary[hsn]["igst_amt"] += float(igst_amt or 0)
+            hsn_summary[hsn]["cgst_amt"] += float(cgst_amt or 0)
+            hsn_summary[hsn]["sgst_amt"] += float(sgst_amt or 0)
+            hsn_summary[hsn]["cess"] += float(cess or 0)
+            hsn_summary[hsn]["tcs_amt"] += float(tcs_amt or 0)
+
+            hsn_summary[hsn]["total_gst_amt"] += (
+                float(igst_amt or 0)
+                + float(cgst_amt or 0)
+                + float(sgst_amt or 0)
+            )
+
+        # ======================================================
+        # SALES INVOICE
+        # ======================================================
+
+        invoice_items = InvoiceItemdetails.objects.all().select_related("invoice")
+
+        for item in invoice_items:
+
+            gst = GstdetailsInvoice.objects.filter(
+                invoice=item.invoice
+            ).first()
+
+            qty = item.inv_qty or 0
+            rate = float(item.rate or 0)
+
+            total_amt = qty * rate
+
+            taxable = gst.assessble_value if gst else 0
+
+            cgst_amt = gst.cgst_amt if gst else 0
+            sgst_amt = gst.sgst_amt if gst else 0
+            igst_amt = gst.igst_amt if gst else 0
+            tcs_amt = gst.tcs if gst else 0
+
+            gst_per = 0
+
+            if gst:
+                gst_per = (
+                    float(gst.cgst or 0)
+                    + float(gst.sgst or 0)
+                    + float(gst.igst or 0)
+                )
+
+            add_data(
+                hsn=item.hsn_code,
+                description=item.description,
+                qty=qty,
+                total_amt=total_amt,
+                taxable=taxable,
+                cgst_amt=cgst_amt,
+                sgst_amt=sgst_amt,
+                igst_amt=igst_amt,
+                tcs_amt=tcs_amt,
+                gst_per=gst_per,
+            )
+
+        # ======================================================
+        # JOBWORK GST INVOICE
+        # ======================================================
+
+        jobwork_items = GSTJobworkItemDetails.objects.all().select_related("invoice")
+
+        for item in jobwork_items:
+
+            gst = GSTJobworkGSTDetails.objects.filter(
+                invoice=item.invoice
+            ).first()
+
+            qty = float(item.invoice_qty_nos or 0)
+            rate = float(item.jobwork_rate or 0)
+
+            total_amt = qty * rate
+
+            taxable = gst.assessable_value if gst else 0
+
+            cgst_amt = gst.cgst_amt if gst else 0
+            sgst_amt = gst.sgst_amt if gst else 0
+            igst_amt = gst.igst_amt if gst else 0
+            tcs_amt = gst.tcs_amt if gst else 0
+
+            gst_per = (
+                float(gst.cgst or 0)
+                + float(gst.sgst or 0)
+                + float(gst.igst or 0)
+            ) if gst else 0
+
+            add_data(
+                hsn=item.hsn_code,
+                description=item.description,
+                qty=qty,
+                total_amt=total_amt,
+                taxable=taxable,
+                cgst_amt=cgst_amt,
+                sgst_amt=sgst_amt,
+                igst_amt=igst_amt,
+                tcs_amt=tcs_amt,
+                gst_per=gst_per,
+            )
+
+        # ======================================================
+        # DEBIT NOTE
+        # ======================================================
+
+        debit_items = DebitNoteIteam.objects.all().select_related("debit_note")
+
+        for item in debit_items:
+
+            add_data(
+                hsn=item.hsn_code,
+                description=item.item_description,
+                qty=item.quantity or 0,
+                total_amt=item.amount or 0,
+                taxable=item.subtotal or 0,
+                cgst_amt=item.cgst or 0,
+                sgst_amt=item.sgst or 0,
+                igst_amt=item.igst or 0,
+                tcs_amt=item.tcs or 0,
+                gst_per=(
+                    float(item.cgst or 0)
+                    + float(item.sgst or 0)
+                    + float(item.igst or 0)
+                ),
+            )
+
+        # ======================================================
+        # FINAL DATA
+        # ======================================================
+
+        final_data = list(hsn_summary.values())
+
+        grand_total = {
+            "total_qty": 0,
+            "total_amt": 0,
+            "taxable_value": 0,
+            "igst_amt": 0,
+            "cgst_amt": 0,
+            "sgst_amt": 0,
+            "cess": 0,
+            "tcs_amt": 0,
+            "total_gst_amt": 0,
+        }
+
+        for row in final_data:
+
+            grand_total["total_qty"] += row["total_qty"]
+            grand_total["total_amt"] += row["total_amt"]
+            grand_total["taxable_value"] += row["taxable_value"]
+            grand_total["igst_amt"] += row["igst_amt"]
+            grand_total["cgst_amt"] += row["cgst_amt"]
+            grand_total["sgst_amt"] += row["sgst_amt"]
+            grand_total["cess"] += row["cess"]
+            grand_total["tcs_amt"] += row["tcs_amt"]
+            grand_total["total_gst_amt"] += row["total_gst_amt"]
+
+        return Response({
+            "status": True,
+            "count": len(final_data),
+            "data": final_data,
+            "grand_total": grand_total
+        })

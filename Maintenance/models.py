@@ -13,6 +13,6 @@ class ToolManagement(models.Model):
     tool_life= models.CharField(max_length=200,blank=True,null=True)
     no_of_reshaping_tool = models.CharField(max_length=500,blank=True,null=True)
     total_life = models.CharField(max_length=200,blank=True,null=True)
-    total_required = models.CharField(max_length=200,blank=True,null=True)
+    total_required = models.DecimalField(max_digits=50,decimal_places=5,blank=True,null=True)
 
     

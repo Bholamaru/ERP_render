@@ -870,6 +870,8 @@ class GeneralLedgerMasterAPIView(APIView):
         )
     
 
+
+## hsn_code wise data from sales.debitnote,invoice,jowrkdetails
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from Sales.models import *

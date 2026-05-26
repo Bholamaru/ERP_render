@@ -2195,3 +2195,81 @@ class ProductionByOutAndInPart(APIView):
             "op_no": op_no,
             "data": result
         })
+    
+
+
+
+
+class CreditNoteAPIView(APIView):
+    def get(self, request, pk=None):
+        if pk:
+            try:
+                credit_note = CreditNote.objects.get(id=pk)
+            except CreditNote.DoesNotExist:
+                return Response(
+                    {"message": "Credit Note not found"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            serializer = CreditNoteSerializer(credit_note)
+            return Response(serializer.data)
+
+        credit_notes = CreditNote.objects.all().order_by('-id')
+        serializer = CreditNoteSerializer(credit_notes, many=True)
+        return Response(serializer.data)
+
+    def post(self, request):
+        serializer = CreditNoteSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "Credit Note created successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def put(self, request, pk):
+        try:
+            credit_note = CreditNote.objects.get(id=pk)
+        except CreditNote.DoesNotExist:
+            return Response(
+                {"message": "Credit Note not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = CreditNoteSerializer(
+            credit_note,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {
+                    "message": "Credit Note updated successfully",
+                    "data": serializer.data
+                }
+            )
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    def delete(self, request, pk):
+        try:
+            credit_note = CreditNote.objects.get(id=pk)
+        except CreditNote.DoesNotExist:
+            return Response(
+                {"message": "Credit Note not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        credit_note.delete()
+
+        return Response(
+            {"message": "Credit Note deleted successfully"},
+            status=status.HTTP_204_NO_CONTENT
+        )

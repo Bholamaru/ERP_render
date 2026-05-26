@@ -93,4 +93,6 @@ urlpatterns=router.urls+[
 
     path('outwardchallan/fg/stock/',ProductionByOutAndInPart.as_view(),name='outchallan-fg-stockfrom-wip-okqty'),
 
+    path('credit-note/', CreditNoteAPIView.as_view(),name='Credit-Note-Create'),
+
 ]

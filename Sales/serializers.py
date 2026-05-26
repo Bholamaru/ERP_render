@@ -559,3 +559,50 @@ class CustomerPoAmendmentSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
         
+
+class CreadiNoteItemDetailsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CreadiNoteItemDetails
+        fields = '__all__'
+        read_only_fields = ("credit_note",)
+
+
+class CreditNoteSerializer(serializers.ModelSerializer):
+    items = CreadiNoteItemDetailsSerializer(many=True)
+
+    class Meta:
+        model = CreditNote
+        fields = '__all__'
+
+    def create(self, validated_data):
+        items_data = validated_data.pop('items', [])
+
+        credit_note = CreditNote.objects.create(**validated_data)
+
+        for item in items_data:
+            CreadiNoteItemDetails.objects.create(
+                credit_note=credit_note,
+                **item
+            )
+
+        return credit_note
+
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop('items', [])
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        instance.save()
+
+        # Delete old items
+        instance.items.all().delete()
+
+        # Create new items
+        for item in items_data:
+            CreadiNoteItemDetails.objects.create(
+                credit_note=instance,
+                **item
+            )
+
+        return instance

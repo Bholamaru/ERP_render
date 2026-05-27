@@ -165,3 +165,21 @@ def create_amd_no():
             return amd_no
 
     raise ValueError("No available AMD numbers left for current financial year")
+
+
+
+from .models import CreditNote
+def create_credit_note_no():
+    current_year = datetime.now().year % 100
+    next_year = (datetime.now().year + 1) % 100
+
+    # Example: 2627
+    prefix = f"{current_year:02d}{next_year:02d}"
+
+    for counter in range(1, 10000):
+        credit_note_no = f"{prefix}{counter:05d}"
+
+        if not CreditNote.objects.filter(credit_note_no=credit_note_no).exists():
+            return credit_note_no
+
+    raise ValueError("No available Credit Note numbers left for current financial year")

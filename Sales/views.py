@@ -2273,3 +2273,23 @@ class CreditNoteAPIView(APIView):
             {"message": "Credit Note deleted successfully"},
             status=status.HTTP_204_NO_CONTENT
         )
+
+
+
+
+from .utils import create_credit_note_no
+class GenerateCreditNoteNo(APIView):
+    def get(self, request):
+        try:
+            credit_note_no = create_credit_note_no()
+
+            return Response(
+                {"credit_note_no": credit_note_no},
+                status=status.HTTP_200_OK
+            )
+
+        except ValueError as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

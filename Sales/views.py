@@ -2293,3 +2293,57 @@ class GenerateCreditNoteNo(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+# views.py
+
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.template.loader import get_template
+from weasyprint import HTML
+from .models import CreditNote
+
+
+def generate_credit_note_pdf(request, pk):
+
+    # Fetch Credit Note
+    credit_note = get_object_or_404(
+        CreditNote.objects.prefetch_related('items'),
+        pk=pk
+    )
+
+    items = credit_note.items.all()
+
+    # Grand Total Calculation
+    grand_item_total = 0
+
+    for item in items:
+        try:
+            qty = float(item.quntity or 0)
+            rate = float(item.rate or 0)
+
+            item.total_amount = qty * rate
+            grand_item_total += item.total_amount
+
+        except:
+            item.total_amount = 0
+
+    context = {
+        "credit_note": credit_note,
+        "items": items,
+        "grand_item_total": grand_item_total,
+    }
+
+    template = get_template("Sales/credit_note_pdf.html")
+
+    html = template.render(context)
+
+    pdf = HTML(string=html).write_pdf()
+
+    response = HttpResponse(pdf, content_type='application/pdf')
+
+    response['Content-Disposition'] = (
+        f'inline; filename="Credit_Note_{credit_note.id}.pdf"'
+    )
+
+    return response

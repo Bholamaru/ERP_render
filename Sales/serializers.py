@@ -606,3 +606,52 @@ class CreditNoteSerializer(serializers.ModelSerializer):
             )
 
         return instance
+    
+
+
+class NewProfomaInvoiceItemDetailsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NewProfomaInvoiceItemDetails
+        fields = '__all__'
+        read_only_fields = ("profoma_invice",)
+
+
+class NewProfomaInvoiceSerializer(serializers.ModelSerializer):
+    items = NewProfomaInvoiceItemDetailsSerializer(many=True)
+
+    class Meta:
+        model = NewProfomaInvoice
+        fields = '__all__'
+
+    def create(self, validated_data):
+        items_data = validated_data.pop('items', [])
+
+        invoice = NewProfomaInvoice.objects.create(**validated_data)
+
+        for item in items_data:
+            NewProfomaInvoiceItemDetails.objects.create(
+                profoma_invice=invoice,
+                **item
+            )
+
+        return invoice
+
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop('items', [])
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        instance.save()
+
+        # Delete old items
+        instance.items.all().delete()
+
+        # Create new items
+        for item in items_data:
+            NewProfomaInvoiceItemDetails.objects.create(
+                profoma_invice=instance,
+                **item
+            )
+
+        return instance

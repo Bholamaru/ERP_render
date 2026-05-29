@@ -2347,3 +2347,101 @@ def generate_credit_note_pdf(request, pk):
     )
 
     return response
+
+
+# views.py
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import NewProfomaInvoice
+from .serializers import NewProfomaInvoiceSerializer
+
+
+class NewProfomaInvoiceAPIView(APIView):
+
+    def get(self, request, pk=None):
+
+        if pk:
+            try:
+                invoice = NewProfomaInvoice.objects.get(id=pk)
+                serializer = NewProfomaInvoiceSerializer(invoice)
+                return Response(serializer.data, status=status.HTTP_200_OK)
+
+            except NewProfomaInvoice.DoesNotExist:
+                return Response(
+                    {"error": "Invoice not found"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+        invoices = NewProfomaInvoice.objects.all().order_by('-id')
+        serializer = NewProfomaInvoiceSerializer(invoices, many=True)
+
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def post(self, request):
+        serializer = NewProfomaInvoiceSerializer(data=request.data)
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Profoma Invoice Created Successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_201_CREATED
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    def put(self, request, pk):
+        try:
+            invoice = NewProfomaInvoice.objects.get(id=pk)
+
+        except NewProfomaInvoice.DoesNotExist:
+            return Response(
+                {"error": "Invoice not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = NewProfomaInvoiceSerializer(
+            invoice,
+            data=request.data
+        )
+
+        if serializer.is_valid():
+            serializer.save()
+
+            return Response(
+                {
+                    "message": "Profoma Invoice Updated Successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        return Response(
+            serializer.errors,
+            status=status.HTTP_400_BAD_REQUEST
+        )
+
+    def delete(self, request, pk):
+        try:
+            invoice = NewProfomaInvoice.objects.get(id=pk)
+
+        except NewProfomaInvoice.DoesNotExist:
+            return Response(
+                {"error": "Invoice not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        invoice.delete()
+
+        return Response(
+            {"message": "Profoma Invoice Deleted Successfully"},
+            status=status.HTTP_200_OK
+        )

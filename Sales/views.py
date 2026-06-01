@@ -2445,3 +2445,21 @@ class NewProfomaInvoiceAPIView(APIView):
             {"message": "Profoma Invoice Deleted Successfully"},
             status=status.HTTP_200_OK
         )
+    
+
+from .utils import create_invoice_no
+class GenerateInvoiceNo(APIView):
+    def get(self, request):
+        try:
+            invoice_no = create_invoice_no()
+
+            return Response(
+                {"invoice_no": invoice_no},
+                status=status.HTTP_200_OK
+            )
+
+        except ValueError as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

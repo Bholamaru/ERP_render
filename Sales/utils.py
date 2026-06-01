@@ -183,3 +183,20 @@ def create_credit_note_no():
             return credit_note_no
 
     raise ValueError("No available Credit Note numbers left for current financial year")
+
+
+from .models import NewProfomaInvoice
+def create_invoice_no():
+    current_year = datetime.now().year % 100
+    next_year = (datetime.now().year + 1) % 100
+
+    # Example: 2627
+    prefix = f"{current_year:02d}{next_year:02d}"
+
+    for counter in range(1, 100000):
+        invoice_no = f"{prefix}{counter:05d}"
+
+        if not NewProfomaInvoice.objects.filter(invoice_no=invoice_no).exists():
+            return invoice_no
+
+    raise ValueError("No available Invoice numbers left for current financial year")

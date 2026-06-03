@@ -168,3 +168,196 @@ class CustomerDescriptionSummary(APIView):
         )
 
         return Response(data)
+    
+
+from datetime import date
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.db.models import Sum, IntegerField, Value,Count
+from django.db.models.functions import Coalesce
+from Planning.models import ProductionSchedule
+
+class BussinessSummaryAPIView(APIView):
+
+    def get(self, request):
+
+        month = request.query_params.get("month")
+        year = request.query_params.get("year")
+
+        if not month or not year:
+            return Response(
+                {"error": "month and year are required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            month = int(month)
+            year = int(year)
+        except ValueError:
+            return Response(
+                {"error": "month and year must be integer"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Total Schedule Qty
+        
+        total_sch_qty = (            
+            ProductionSchedule.objects
+            .filter(
+                schedule_month__month_no=month,
+                schedule_month__year_no=year
+            )
+            .aggregate(
+                total=Coalesce(
+                    Sum("sch_qty", output_field=IntegerField()),
+                    Value(0)
+                )
+            )["total"]
+        )
+
+        # Total Invoice Qty
+        total_inv_qty = (
+            
+            InvoiceItemdetails.objects
+            .filter(
+                invoice__invoice_Date__month=month,
+                invoice__invoice_Date__year=year
+            )
+            .aggregate(
+                total=Coalesce(
+                    Sum("inv_qty", output_field=IntegerField()),
+                    Value(0)
+                )
+            )["total"]
+        )
+
+        bal_qty = total_sch_qty - total_inv_qty
+
+        status_percentage = (
+            round((total_inv_qty / total_sch_qty) * 100, 2)
+            if total_sch_qty > 0 else 0
+        )
+
+        return Response(
+            {
+                "message": "Month wise summary fetched successfully",
+                "month": month,
+                "year": year,
+                "total_sch_qty": total_sch_qty,
+                "total_inv_qty": total_inv_qty,
+                "bal_qty": bal_qty,
+                "status": f"{status_percentage}%"
+            },
+            status=status.HTTP_200_OK
+        )
+
+
+# from django.db.models import Sum, IntegerField, Value
+# from django.db.models.functions import Coalesce, Cast
+# from rest_framework.views import APIView
+# from rest_framework.response import Response
+# from rest_framework import status
+
+# class BussinessSummaryAPIView(APIView):
+
+#     def get(self, request):
+
+#         month = request.query_params.get("month")
+#         year = request.query_params.get("year")
+
+#         # ==========================
+#         # Validation
+#         # ==========================
+
+#         if not month or not year:
+#             return Response(
+#                 {"error": "month and year are required"},
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         try:
+#             month = int(month)
+#             year = int(year)
+#         except ValueError:
+#             return Response(
+#                 {"error": "month and year must be integer"},
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         # ==========================
+#         # Schedule Queryset
+#         # ==========================
+
+#         schedule_qs = ProductionSchedule.objects.filter(
+#             schedule_month__month_no=month,
+#             schedule_month__year_no=year
+#         )
+
+#         schedule_count = schedule_qs.count()
+
+#         print("Schedule Count:", schedule_count)
+
+#         # sch_qty is CharField, so cast to Integer
+#         total_sch_qty = schedule_qs.aggregate(
+#             total=Coalesce(
+#                 Sum(
+#                     Cast("sch_qty", IntegerField())
+#                 ),
+#                 Value(0)
+#             )
+#         )["total"]
+
+#         # ==========================
+#         # Invoice Queryset
+#         # ==========================
+
+#         invoice_qs = InvoiceItemdetails.objects.filter(
+#             invoice__invoice_Date__month=month,
+#             invoice__invoice_Date__year=year
+#         )
+
+#         invoice_count = invoice_qs.count()
+
+#         print("Invoice Count:", invoice_count)
+
+#         total_inv_qty = invoice_qs.aggregate(
+#             total=Coalesce(
+#                 Sum("inv_qty"),
+#                 Value(0)
+#             )
+#         )["total"]
+
+#         # ==========================
+#         # Calculations
+#         # ==========================
+
+#         bal_qty = total_sch_qty - total_inv_qty
+
+#         status_percentage = (
+#             round((total_inv_qty / total_sch_qty) * 100, 2)
+#             if total_sch_qty > 0 else 0
+#         )
+
+#         # ==========================
+#         # Response
+#         # ==========================
+
+#         return Response(
+#             {
+#                 "message": "Month wise summary fetched successfully",
+#                 "month": month,
+#                 "year": year,
+
+#                 # Debug Counts
+#                 "schedule_count": schedule_count,
+#                 "invoice_count": invoice_count,
+
+#                 # Summary
+#                 "total_sch_qty": total_sch_qty,
+#                 "total_inv_qty": total_inv_qty,
+#                 "bal_qty": bal_qty,
+#                 "status": f"{status_percentage}%"
+#             },
+#             status=status.HTTP_200_OK
+#         )

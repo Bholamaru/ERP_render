@@ -361,3 +361,110 @@ class BussinessSummaryAPIView(APIView):
 #             },
 #             status=status.HTTP_200_OK
 #         )
+
+from collections import defaultdict
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from Sales.models import Invoice
+from All_Masters.models import Item
+
+
+class Top5RegionSalesAPIView(APIView):
+
+    def get(self, request):
+        try:
+            region_summary = defaultdict(
+                lambda: {
+                    "assessable_value": 0,
+                    "grand_total": 0
+                }
+            )
+
+            invoices = Invoice.objects.prefetch_related(
+                "GSTdetails"
+            ).only(
+                "id",
+                "bill_to"
+            )
+
+            # Region Wise Data
+            for invoice in invoices:
+
+                if not invoice.bill_to:
+                    continue
+
+                try:
+                    customer_name = invoice.bill_to.split("|")[0].strip()
+                except Exception:
+                    customer_name = invoice.bill_to.strip()
+
+                customer = Item.objects.filter(
+                    Name__iexact=customer_name,
+                    type="Customer"
+                ).only("Region").first()
+
+                if not customer:
+                    continue
+
+                region = customer.Region or "Unknown"
+
+                for gst in invoice.GSTdetails.all():
+                    region_summary[region]["assessable_value"] += (
+                        gst.assessble_value or 0
+                    )
+                    region_summary[region]["grand_total"] += (
+                        gst.grand_total or 0
+                    )
+
+            # Total Assessable Value
+            total_assessable_value = sum(
+                row["assessable_value"]
+                for row in region_summary.values()
+            )
+
+            # Format Response
+            result = []
+
+            for region, values in region_summary.items():
+
+                percentage = 0
+
+                if total_assessable_value > 0:
+                    percentage = round(
+                        (
+                            values["assessable_value"]
+                            / total_assessable_value
+                        ) * 100,
+                        2
+                    )
+
+                result.append({
+                    "region": region,
+                    "assessable_value": values["assessable_value"],
+                    "grand_total": values["grand_total"],
+                    "percentage": percentage
+                })
+
+            # Top 5 Regions
+            result = sorted(
+                result,
+                key=lambda x: x["assessable_value"],
+                reverse=True
+            )[:5]
+
+            return Response(
+                {
+                    "total_assessable_value": total_assessable_value,
+                    "top_regions": result
+                },
+                status=status.HTTP_200_OK
+            )
+
+        except Exception as e:
+            return Response(
+                {"error": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

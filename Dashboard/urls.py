@@ -8,4 +8,5 @@ urlpatterns = [
      path('itemwise/data/', CustomerDescriptionSummary.as_view(), name='Item-wise-data'),
      path('bussiness-invoice-summary/',BussinessSummaryAPIView.as_view(),name='month-wise-invoice-summary'),
      path("top-5-region-sales/", Top5RegionSalesAPIView.as_view(),name="top-5-region-sales",),
+     path("bussiness-invoice-value/",BusinessSummaryValueAPIView.as_view(),name='Monthly-bussiness-plan-value'),
 ]

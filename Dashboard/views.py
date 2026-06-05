@@ -468,3 +468,71 @@ class Top5RegionSalesAPIView(APIView):
                 {"error": str(e)},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+        
+
+
+from django.db.models import Sum, Value, DecimalField
+from Sales.models import NewSalesItemdetails
+
+class BusinessSummaryValueAPIView(APIView):
+
+    def get(self, request):
+        month = request.query_params.get("month")
+        year = request.query_params.get("year")
+
+        if not month or not year:
+            return Response(
+                {"error": "month and year are required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            month = int(month)
+            year = int(year)
+        except ValueError:
+            return Response(
+                {"error": "month and year must be integers"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Sales Order Assessable Value
+        sales_order_assessable_value = (
+            NewSalesItemdetails.objects
+            .filter(
+                newsaleoreder__so_date__month=month,
+                newsaleoreder__so_date__year=year
+            )
+            .aggregate(
+                total=Coalesce(
+                    Sum("assessable_value"),
+                    Value(0),
+                    output_field=DecimalField()
+                )
+            )["total"]
+        )
+
+        # Invoice Assessable Value
+        invoice_assessable_value = (
+            GstdetailsInvoice.objects
+            .filter(
+                invoice__invoice_Date__month=month,
+                invoice__invoice_Date__year=year
+            )
+            .aggregate(
+                total=Coalesce(
+                    Sum("assessble_value"),
+                    Value(0),
+                    output_field=DecimalField()
+                )
+            )["total"]
+        )
+
+        return Response(
+            {
+                "month": month,
+                "year": year,
+                "sales_order_assessable_value": sales_order_assessable_value,
+                "invoice_assessable_value": invoice_assessable_value
+            },
+            status=status.HTTP_200_OK
+        )

@@ -133,7 +133,9 @@ from rest_framework.decorators import authentication_classes, permission_classes
 def assign_permissions(request):
     user_id = request.data.get('id')
     modules = request.data.get('modules', {})  # Dictionary: { "ModuleName": ["Page1", "Page2"] }
-
+    print("Request Data:", request.data)
+    print("User ID:", user_id)
+    print("Modules:", modules)
     if not user_id:
         return Response({"message": "id is required"}, status=status.HTTP_400_BAD_REQUEST)
 

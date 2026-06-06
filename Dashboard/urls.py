@@ -11,5 +11,5 @@ urlpatterns = [
      path("bussiness-invoice-value/",BusinessSummaryValueAPIView.as_view(),name='Monthly-bussiness-plan-value'),
 
      #Purchase Dashboard API
-     path("purchase-po-summary/",PurchasePOSeriesSummaryAPIView.as_view(), name="purchase-po-series-summary"),
+     path("purchase/purchase-po-summary/",PurchasePOSeriesSummaryAPIView.as_view(), name="purchase-po-series-summary"),
 ]

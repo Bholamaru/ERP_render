@@ -542,21 +542,34 @@ class BusinessSummaryValueAPIView(APIView):
 
     """Purchase Dashboard APIs"""
 
-from decimal import Decimal
-from collections import defaultdict
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-
-from Purchase.models import PurchasePO
-
-
 # class PurchasePOSeriesSummaryAPIView(APIView):
+
 #     def get(self, request):
+
+#         # Example:
+#         # /api/purchase-po-series-summary/?month=5&year=2026
+
+#         month = request.GET.get("month")
+#         year = request.GET.get("year")
 
 #         purchase_orders = PurchasePO.objects.prefetch_related(
 #             "Gst_Details"
 #         )
+
+#         # Filter by month and year
+#         if month and year:
+#             purchase_orders = purchase_orders.filter(
+#                 PoDate__month=int(month),
+#                 PoDate__year=int(year)
+#             )
+#         elif month:
+#             purchase_orders = purchase_orders.filter(
+#                 PoDate__month=int(month)
+#             )
+#         elif year:
+#             purchase_orders = purchase_orders.filter(
+#                 PoDate__year=int(year)
+#             )
 
 #         summary = defaultdict(lambda: {
 #             "count": 0,
@@ -571,57 +584,77 @@ from Purchase.models import PurchasePO
 #             if not po.PoDate:
 #                 continue
 
-#             month = po.PoDate.strftime("%Y-%m")
-#             series = po.Series
+#             series = po.Series if po.Series else "UNKNOWN"
 
 #             ass_value = sum(
 #                 gst.AssValue or Decimal("0.00")
 #                 for gst in po.Gst_Details.all()
 #             )
 
-#             summary[(month, series)]["count"] += 1
-#             summary[(month, series)]["assessable_value"] += ass_value
+#             summary[series]["count"] += 1
+#             summary[series]["assessable_value"] += ass_value
 
 #             total_count += 1
 #             total_assessable_value += ass_value
 
+        
+#         all_series = [
+#             "RM",
+#             "CONSUMABLE",
+#             "SERVICE",
+#             "ASSET",
+#             "IMPORT"
+#         ]
+
 #         data = []
 
-#         for (month, series), value in summary.items():
+#         for series in all_series:
 #             data.append({
-#                 "month": month,
 #                 "series": series,
-#                 "count": value["count"],
-#                 "assessable_value": value["assessable_value"]
+#                 "count": summary[series]["count"],
+#                 "assessable_value": summary[series]["assessable_value"]
 #             })
-
-#         data.sort(key=lambda x: (x["month"], x["series"]))
 
 #         return Response({
 #             "status": True,
+#             "month": month,
+#             "year": year,
 #             "total_count": total_count,
 #             "total_assessable_value": total_assessable_value,
 #             "data": data
 #         })
+    
 
+from decimal import Decimal
+from collections import defaultdict
 
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+from Purchase.models import PurchasePO, NewJobWorkPoInfo
 
 
 class PurchasePOSeriesSummaryAPIView(APIView):
 
     def get(self, request):
 
-        # Example:
-        # /api/purchase-po-series-summary/?month=5&year=2026
-
         month = request.GET.get("month")
         year = request.GET.get("year")
+
+        summary = defaultdict(lambda: {
+            "count": 0,
+            "assessable_value": Decimal("0.00")
+        })
+
+        total_count = 0
+        total_assessable_value = Decimal("0.00")
+
+        # ---------------- Purchase PO ---------------- #
 
         purchase_orders = PurchasePO.objects.prefetch_related(
             "Gst_Details"
         )
 
-        # Filter by month and year
         if month and year:
             purchase_orders = purchase_orders.filter(
                 PoDate__month=int(month),
@@ -636,23 +669,12 @@ class PurchasePOSeriesSummaryAPIView(APIView):
                 PoDate__year=int(year)
             )
 
-        summary = defaultdict(lambda: {
-            "count": 0,
-            "assessable_value": Decimal("0.00")
-        })
-
-        total_count = 0
-        total_assessable_value = Decimal("0.00")
-
         for po in purchase_orders:
 
-            if not po.PoDate:
-                continue
-
-            series = po.Series if po.Series else "UNKNOWN"
+            series = po.Series or "UNKNOWN"
 
             ass_value = sum(
-                gst.AssValue or Decimal("0.00")
+                Decimal(str(gst.AssValue or 0))
                 for gst in po.Gst_Details.all()
             )
 
@@ -662,13 +684,45 @@ class PurchasePOSeriesSummaryAPIView(APIView):
             total_count += 1
             total_assessable_value += ass_value
 
+        # ---------------- Job Work PO ---------------- #
+
         
+        jobwork = NewJobWorkPoInfo.objects.all()
+
+        if month and year:
+            month = str(month).zfill(2)  # 5 -> 05
+            jobwork = jobwork.filter(
+                PoDate__startswith=f"{year}-{month}"
+            )
+
+        elif year:
+            jobwork = jobwork.filter(
+                PoDate__startswith=str(year)
+            )
+
+
+        for po in jobwork:
+
+            series = po.Series or "JOBWORK"
+
+            try:
+                ass_value = Decimal(str(po.TOC_AssableValue or 0))
+            except:
+                ass_value = Decimal("0.00")
+
+            summary[series]["count"] += 1
+            summary[series]["assessable_value"] += ass_value
+
+            total_count += 1
+            total_assessable_value += ass_value
+
         all_series = [
             "RM",
             "CONSUMABLE",
             "SERVICE",
             "ASSET",
-            "IMPORT"
+            "IMPORT",
+            "JOBWORK",
         ]
 
         data = []
@@ -688,3 +742,4 @@ class PurchasePOSeriesSummaryAPIView(APIView):
             "total_assessable_value": total_assessable_value,
             "data": data
         })
+

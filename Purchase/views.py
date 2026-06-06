@@ -2436,3 +2436,35 @@ class PurchasePOListAPIView(APIView):
             "count": queryset.count(),
             "data": serializer.data
         }, status=status.HTTP_200_OK)
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .models import NewJobWorkPoInfo
+from .serializers import NewJobWorkPoInfoSerializer
+
+
+class NewJobWorkPoInfoListAPIView(APIView):
+
+    def get(self, request):
+
+        queryset = NewJobWorkPoInfo.objects.prefetch_related(
+            "Item_Detail_Enter",
+            "Gst_Details",
+            "Schedule_Line",
+            "Ship_To_Add"
+        ).order_by("-id")
+
+        serializer = NewJobWorkPoInfoSerializer(
+            queryset,
+            many=True
+        )
+
+        return Response({
+            "status": True,
+            "count": queryset.count(),
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)

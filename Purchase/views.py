@@ -2407,3 +2407,32 @@ def generate_po_pdf_pono(request, po_no):
     response['Content-Disposition'] = f'inline; filename="PO_{po_no}.pdf"'
 
     return response
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .models import PurchasePO
+from .serializers import PurchasePOSerializer
+
+
+class PurchasePOListAPIView(APIView):
+
+    def get(self, request):
+
+        queryset = PurchasePO.objects.prefetch_related(
+            'Item_Detail_Enter',
+            'Gst_Details',
+            'Item_Details_Other',
+            'Schedule_Line',
+            'Ship_To_Add'
+        ).all().order_by('-id')
+
+        serializer = PurchasePOSerializer(queryset, many=True)
+
+        return Response({
+            "status": True,
+            "count": queryset.count(),
+            "data": serializer.data
+        }, status=status.HTTP_200_OK)

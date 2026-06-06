@@ -9,4 +9,7 @@ urlpatterns = [
      path('bussiness-invoice-summary/',BussinessSummaryAPIView.as_view(),name='month-wise-invoice-summary'),
      path("top-5-region-sales/", Top5RegionSalesAPIView.as_view(),name="top-5-region-sales",),
      path("bussiness-invoice-value/",BusinessSummaryValueAPIView.as_view(),name='Monthly-bussiness-plan-value'),
+
+     #Purchase Dashboard API
+     path("purchase-po-summary/",PurchasePOSeriesSummaryAPIView.as_view(), name="purchase-po-series-summary"),
 ]

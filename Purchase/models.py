@@ -378,6 +378,7 @@ class PurchasePO(models.Model):
         ('CONSUMABLE', 'Consumable'),
         ('SERVICE', 'Service'),
         ('ASSET', 'Asset'),
+        ('IMPORT' ,'Import'),
     ]
     field = models.CharField(choices=FIELD_CHOICES, max_length=300)
     PoNo = models.CharField(max_length=300)

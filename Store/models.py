@@ -167,6 +167,7 @@ class GrnGst(models.Model):
     IGST = models.CharField(max_length=255, blank=True, null=True)
     VAT = models.CharField(max_length=255, blank=True, null=True)
     CESS = models.CharField(max_length=255, blank=True, null=True)
+    total = models.DecimalField(decimal_places=2,max_digits=15,blank=True,null=True)
 
     def __str__(self):
         return self.ItemCode

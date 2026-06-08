@@ -101,4 +101,6 @@ urlpatterns = [
     path('gate/jobwork/purchase/pdf/',views.generate_dynamic_pdf, name='jobwork-purchasepo-pdf'),
     path('gate-entry-wise-grn-data/', GateEntryGroupedAPIView.as_view(), name='all-gate-entry-data' ),
 
+    path("grn/", GrnGeneralDetailAPIView.as_view(), name="grn-list"),
+
 ]

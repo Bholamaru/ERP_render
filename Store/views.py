@@ -4081,3 +4081,55 @@ class GateEntryGroupedAPIView(APIView):
             "count": len(final_data),
             "results": final_data
         }, status=status.HTTP_200_OK)
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .models import GrnGenralDetail
+from .serializers import GrnGenralDetailSerializer
+
+
+class GrnGeneralDetailAPIView(APIView):
+
+    def get(self, request, pk=None):
+        if pk:
+            try:
+                grn = GrnGenralDetail.objects.get(id=pk)
+            except GrnGenralDetail.DoesNotExist:
+                return Response(
+                    {
+                        "status": False,
+                        "message": "GRN not found"
+                    },
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            serializer = GrnGenralDetailSerializer(grn)
+            return Response(
+                {
+                    "status": True,
+                    "message": "GRN fetched successfully",
+                    "data": serializer.data
+                },
+                status=status.HTTP_200_OK
+            )
+
+        queryset = GrnGenralDetail.objects.prefetch_related(
+            "NewGrnList",
+            "GrnGst",
+            "GrnGstTDC"
+        ).all().order_by("-id")
+
+        serializer = GrnGenralDetailSerializer(queryset, many=True)
+
+        return Response(
+            {
+                "status": True,
+                "message": "GRN list fetched successfully",
+                "count": queryset.count(),
+                "data": serializer.data
+            },
+            status=status.HTTP_200_OK
+        )

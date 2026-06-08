@@ -743,3 +743,61 @@ class PurchasePOSeriesSummaryAPIView(APIView):
             "data": data
         })
 
+
+
+from datetime import datetime
+from django.db.models import Sum
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from Store.models import GrnGst
+
+class FinancialYearGrnTotalAPIView(APIView):
+
+    def get(self, request):
+        year = int(request.GET.get("year", datetime.now().year))
+
+        financial_months = [
+            ("April", 4, year),
+            ("May", 5, year),
+            ("June", 6, year),
+            ("July", 7, year),
+            ("August", 8, year),
+            ("September", 9, year),
+            ("October", 10, year),
+            ("November", 11, year),
+            ("December", 12, year),
+            ("January", 1, year + 1),
+            ("February", 2, year + 1),
+            ("March", 3, year + 1),
+        ]
+
+        result = []
+
+        for month_name, month, y in financial_months:
+
+            start_date = f"{y}-{month:02d}-01"
+
+            if month == 12:
+                end_date = f"{y+1}-01-01"
+            else:
+                end_date = f"{y}-{month+1:02d}-01"
+
+            total = (
+                GrnGst.objects.filter(
+                    New_MRN_Detail__GrnDate__gte=start_date,
+                    New_MRN_Detail__GrnDate__lt=end_date,
+                ).aggregate(
+                    total_amount=Sum("total")
+                )["total_amount"] or 0
+            )
+
+            result.append({
+                "month": month_name,
+                "year": y,
+                "total": total
+            })
+
+        return Response({
+            "financial_year": f"{year}-{year+1}",
+            "data": result
+        })

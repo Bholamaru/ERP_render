@@ -13,4 +13,5 @@ urlpatterns = [
      #Purchase Dashboard API
      path("purchase/purchase-po-summary/",PurchasePOSeriesSummaryAPIView.as_view(), name="purchase-po-series-summary"),
      path( "financial-grn-total/", FinancialYearGrnTotalAPIView.as_view(),  name="financial-grn-total-month-wise"),
+     path("Purchase/grn-monthly-total/", MonthlyGrnTotalAPIView.as_view(), name="grn-monthly-total"),
 ]

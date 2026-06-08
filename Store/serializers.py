@@ -293,7 +293,7 @@ class NewGrnListSerializer(serializers.ModelSerializer):
 class GrnGstSerializer(serializers.ModelSerializer):
     class Meta:
         model = GrnGst
-        fields = ["ItemCode", "HSN", "PoRate", "DiscRate", "Qty", "Discount", "PackAmt", "TransAmt", "AssValue", "CGST", "SGST", "IGST", "VAT", "CESS"]
+        fields = ["ItemCode", "HSN", "PoRate", "DiscRate", "Qty", "Discount", "PackAmt", "TransAmt", "AssValue", "CGST", "SGST", "IGST", "VAT", "CESS","total"]
 
 class GrnGstTDCSerializer(serializers.ModelSerializer):
     class Meta:

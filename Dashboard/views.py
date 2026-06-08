@@ -801,3 +801,43 @@ class FinancialYearGrnTotalAPIView(APIView):
             "financial_year": f"{year}-{year+1}",
             "data": result
         })
+
+
+from calendar import monthrange
+class MonthlyGrnTotalAPIView(APIView):
+
+    def get(self, request):
+
+        month = int(request.GET.get("month"))
+        year = int(request.GET.get("year"))
+
+        days_in_month = monthrange(year, month)[1]
+
+        data = []
+
+        for day in range(1, days_in_month + 1):
+
+            date = f"{year}-{month:02d}-{day:02d}"
+
+            total = (
+                GrnGst.objects.filter(
+                    New_MRN_Detail__GrnDate=date
+                ).values_list("total", flat=True)
+            )
+
+            day_total = sum(
+                Decimal(value or 0)
+                for value in total
+            )
+
+            data.append({
+                "date": date,
+                "day": day,
+                "total": day_total
+            })
+
+        return Response({
+            "month": month,
+            "year": year,
+            "data": data
+        })

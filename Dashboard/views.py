@@ -841,3 +841,57 @@ class MonthlyGrnTotalAPIView(APIView):
             "year": year,
             "data": data
         })
+    
+
+from decimal import Decimal
+from django.db.models import Sum
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+from Store.models import GrnGenralDetail
+
+
+class TopFiveSupplierAPIView(APIView):
+
+    def get(self, request):
+
+        # Overall total of all suppliers
+        overall_total = (
+            GrnGenralDetail.objects.aggregate(
+                total=Sum("GrnGst__total")
+            )["total"] or Decimal("0.00")
+        )
+
+        # Top 5 suppliers
+        suppliers = (
+            GrnGenralDetail.objects
+            .values("SelectSupplier")
+            .annotate(
+                total_amount=Sum("GrnGst__total")
+            )
+            .order_by("-total_amount")[:5]
+        )
+
+        data = []
+
+        for supplier in suppliers:
+
+            total = supplier["total_amount"] or Decimal("0.00")
+
+            percentage = (
+                round((total / overall_total) * 100, 2)
+                if overall_total > 0 else 0
+            )
+
+            data.append({
+                "supplier": supplier["SelectSupplier"],
+                "total": total,
+                "percentage": percentage
+            })
+
+        return Response({
+            "status": True,
+            "overall_total": overall_total,
+            "count": len(data),
+            "data": data
+        })

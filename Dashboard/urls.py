@@ -15,5 +15,7 @@ urlpatterns = [
      path( "financial-grn-total/", FinancialYearGrnTotalAPIView.as_view(),  name="financial-grn-total-month-wise"),
      path("Purchase/grn-monthly-total/", MonthlyGrnTotalAPIView.as_view(), name="grn-monthly-total"),
      path("top-five-suppliers/", TopFiveSupplierAPIView.as_view(), name="top-five-suppliers"),
+ 
+     path("item-wise-grn-report/",ItemWiseGrnReportAPIView.as_view(),name="item-wise-grn-report"),
 
 ]

@@ -898,3 +898,74 @@ class TopFiveSupplierAPIView(APIView):
             "count": len(data),
             "data": data
         })
+
+
+from decimal import Decimal
+
+from django.db.models import Sum
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+from All_Masters.models import ItemTable
+from Store.models import NewGrnList
+
+class ItemWiseGrnReportAPIView(APIView):
+
+    def get(self, request):
+
+        from_date = request.GET.get("from_date")
+        to_date = request.GET.get("to_date")
+        part_no = request.GET.get("part_no")   # Optional
+
+        queryset = NewGrnList.objects.filter(
+            New_MRN_Detail__GrnDate__gte=from_date,
+            New_MRN_Detail__GrnDate__lte=to_date
+        )
+
+        # Particular Part Filter
+        if part_no:
+            queryset = queryset.filter(ItemNoCode=part_no)
+
+        item_data = (
+            queryset.values("ItemNoCode")
+            .annotate(
+                total_grn_qty=Sum("GrnQty")
+            )
+            .order_by("ItemNoCode")
+        )
+
+        response_data = []
+
+        for item in item_data:
+
+            item_code = item["ItemNoCode"]
+
+            item_master = ItemTable.objects.filter(
+                part_no=item_code
+            ).first()
+
+            ass_value = (
+                GrnGst.objects.filter(
+                    ItemCode=item_code,
+                    New_MRN_Detail__GrnDate__gte=from_date,
+                    New_MRN_Detail__GrnDate__lte=to_date
+                ).aggregate(
+                    total_ass_value=Sum("AssValue")
+                )["total_ass_value"] or Decimal("0.00")
+            )
+
+            response_data.append({
+                "part_no": item_master.part_no if item_master else item_code,
+                "Part_Code": item_master.Part_Code if item_master else "",
+                "Name_Description": item_master.Name_Description if item_master else "",
+                "main_group": item_master.main_group if item_master else "",
+                "item_group": item_master.item_group if item_master else "",
+                "total_grn_qty": item["total_grn_qty"] or 0,
+                "total_ass_value": ass_value
+            })
+
+        return Response({
+            "status": True,
+            "count": len(response_data),
+            "data": response_data
+        })

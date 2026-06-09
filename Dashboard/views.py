@@ -847,15 +847,15 @@ from decimal import Decimal
 from django.db.models import Sum
 from rest_framework.views import APIView
 from rest_framework.response import Response
-
 from Store.models import GrnGenralDetail
+
 
 
 class TopFiveSupplierAPIView(APIView):
 
     def get(self, request):
 
-        # Overall total of all suppliers
+        # Overall purchase total
         overall_total = (
             GrnGenralDetail.objects.aggregate(
                 total=Sum("GrnGst__total")
@@ -867,7 +867,8 @@ class TopFiveSupplierAPIView(APIView):
             GrnGenralDetail.objects
             .values("SelectSupplier")
             .annotate(
-                total_amount=Sum("GrnGst__total")
+                total_amount=Sum("GrnGst__total"),
+                total_grn_qty=Sum("NewGrnList__GrnQty")
             )
             .order_by("-total_amount")[:5]
         )
@@ -877,6 +878,7 @@ class TopFiveSupplierAPIView(APIView):
         for supplier in suppliers:
 
             total = supplier["total_amount"] or Decimal("0.00")
+            grn_qty = supplier["total_grn_qty"] or Decimal("0.00")
 
             percentage = (
                 round((total / overall_total) * 100, 2)
@@ -885,6 +887,7 @@ class TopFiveSupplierAPIView(APIView):
 
             data.append({
                 "supplier": supplier["SelectSupplier"],
+                "grn_qty": grn_qty,
                 "total": total,
                 "percentage": percentage
             })

@@ -969,3 +969,74 @@ class ItemWiseGrnReportAPIView(APIView):
             "count": len(response_data),
             "data": response_data
         })
+    
+
+
+class MainGroupWiseGrnReportAPIView(APIView):
+
+    def get(self, request):
+
+        from_date = request.GET.get("from_date")
+        to_date = request.GET.get("to_date")
+
+        result = {}
+
+        # GRN Qty
+        grn_items = NewGrnList.objects.filter(
+            New_MRN_Detail__GrnDate__gte=from_date,
+            New_MRN_Detail__GrnDate__lte=to_date
+        )
+
+        for item in grn_items:
+
+            item_master = ItemTable.objects.filter(
+                part_no=item.ItemNoCode
+            ).first()
+
+            if not item_master:
+                continue
+
+            group = item_master.main_group
+
+            if group not in result:
+                result[group] = {
+                    "main_group": group,
+                    "total_grn_qty": Decimal("0.00"),
+                    "total_ass_value": Decimal("0.00"),
+                }
+
+            result[group]["total_grn_qty"] += item.GrnQty or Decimal("0.00")
+
+        # AssValue
+        gst_items = GrnGst.objects.filter(
+            New_MRN_Detail__GrnDate__gte=from_date,
+            New_MRN_Detail__GrnDate__lte=to_date
+        )
+
+        for gst in gst_items:
+
+            item_master = ItemTable.objects.filter(
+                part_no=gst.ItemCode
+            ).first()
+
+            if not item_master:
+                continue
+
+            group = item_master.main_group
+
+            if group not in result:
+                result[group] = {
+                    "main_group": group,
+                    "total_grn_qty": Decimal("0.00"),
+                    "total_ass_value": Decimal("0.00"),
+                }
+
+            result[group]["total_ass_value"] += Decimal(
+                gst.AssValue or 0
+            )
+
+        return Response({
+            "status": True,
+            "count": len(result),
+            "data": list(result.values())
+        })

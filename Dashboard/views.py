@@ -1040,3 +1040,62 @@ class MainGroupWiseGrnReportAPIView(APIView):
             "count": len(result),
             "data": list(result.values())
         })
+    
+
+
+
+
+
+# PPC
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.db.models import Sum, Value, IntegerField
+from django.db.models.functions import Coalesce
+
+class MonthWiseScheduleQtyAPIView(APIView):
+
+    def get(self, request):
+
+        month = request.query_params.get("month")
+        year = request.query_params.get("year")
+
+        if not month or not year:
+            return Response(
+                {"error": "month and year are required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            month = int(month)
+            year = int(year)
+        except ValueError:
+            return Response(
+                {"error": "month and year must be integer"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        total_sch_qty = (
+            ProductionSchedule.objects
+            .filter(
+                schedule_month__month_no=month,
+                schedule_month__year_no=year
+            )
+            .aggregate(
+                total_sch_qty=Coalesce(
+                    Sum("sch_qty"),
+                    Value(0),
+                    output_field=IntegerField()
+                )
+            )
+        )
+
+        return Response(
+            {
+                "month": month,
+                "year": year,
+                "total_sch_qty": total_sch_qty["total_sch_qty"]
+            },
+            status=status.HTTP_200_OK
+        )

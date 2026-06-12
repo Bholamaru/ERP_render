@@ -17,4 +17,8 @@ urlpatterns = [
      path("top-five-suppliers/", TopFiveSupplierAPIView.as_view(), name="top-five-suppliers"), 
      path("item-wise-grn-report/",ItemWiseGrnReportAPIView.as_view(),name="item-wise-grn-report"),
      path("main-group-wise-grn-report/",MainGroupWiseGrnReportAPIView.as_view(), name="main-group-wise-grn-report"),
+
+
+     # PPC Dashboard API
+     path("ppc/schqty/month/wise/",MonthWiseScheduleQtyAPIView.as_view(),name='SchQty-from-productionshedule'),
 ]

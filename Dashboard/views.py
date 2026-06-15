@@ -1099,3 +1099,61 @@ class MonthWiseScheduleQtyAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )
+
+
+
+
+
+# Store 
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+ 
+from Store.models import InwardChallan2,GrnGenralDetail
+from Sales.models import Newgstsalesreturn
+
+class InwardMonthlyEntryAPIView(APIView):
+
+    def get(self, request):
+
+        month = request.GET.get("month")
+        year = request.GET.get("year")
+
+        if not month or not year:
+            return Response(
+                {"error": "month and year are required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        month = f"{int(month):02d}"   # 5 -> 05
+
+        date_prefix = f"{year}-{month}"
+
+        # Sales Return (DateField)
+        sales_return_count = Newgstsalesreturn.objects.filter(
+            sales_return_date__year=year,
+            sales_return_date__month=int(month)
+        ).count()
+
+        # Inward Challan (CharField)
+        inward_challan_count = InwardChallan2.objects.filter(
+            InwardDate__startswith=date_prefix
+        ).count()
+
+        # GRN (CharField)
+        grn_count = GrnGenralDetail.objects.filter(
+            GrnDate__startswith=date_prefix
+        ).count()
+
+        return Response({
+            "month": int(month),
+            "year": int(year),
+            "sales_return_entries": sales_return_count,
+            "inward_challan_entries": inward_challan_count,
+            "grn_entries": grn_count,
+            "total_entries": (
+                sales_return_count +
+                inward_challan_count +
+                grn_count
+            )
+        })

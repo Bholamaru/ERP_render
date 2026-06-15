@@ -21,4 +21,7 @@ urlpatterns = [
 
      # PPC Dashboard API
      path("ppc/schqty/month/wise/",MonthWiseScheduleQtyAPIView.as_view(),name='SchQty-from-productionshedule'),
+
+     # Store
+     path("store/inward/",InwardMonthlyEntryAPIView.as_view(),name="Inward-monthly"),
 ]

@@ -24,4 +24,5 @@ urlpatterns = [
 
      # Store
      path("store/inward/",InwardMonthlyEntryAPIView.as_view(),name="Inward-monthly"),
+     path("store/outward/",OutwardMonthlyEntryAPIView.as_view(),name="Outward-monthly"),
 ]

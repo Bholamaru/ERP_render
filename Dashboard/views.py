@@ -1157,3 +1157,68 @@ class InwardMonthlyEntryAPIView(APIView):
                 grn_count
             )
         })
+    
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from Sales.models import Invoice,onwardchallan
+from Store.models import MaterialChallan
+
+
+class OutwardMonthlyEntryAPIView(APIView):
+
+    def get(self, request):
+
+        month = request.GET.get("month")
+        year = request.GET.get("year")
+
+        if not month or not year:
+            return Response(
+                {"error": "month and year are required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            month = int(month)
+            year = int(year)
+        except ValueError:
+            return Response(
+                {"error": "month and year must be integers"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        month_str = f"{month:02d}"
+        prefix = f"{year}-{month_str}"
+
+        # Invoice (DateField)
+        invoice_count = Invoice.objects.filter(
+            invoice_Date__year=year,
+            invoice_Date__month=month
+        ).count()
+
+        # Onward Challan (DateField)
+        onward_challan_count = onwardchallan.objects.filter(
+            challan_date__year=year,
+            challan_date__month=month
+        ).count()
+
+        # Material Issue (CharField -> YYYY-MM-DD)
+        material_issue_count = MaterialChallan.objects.filter(
+            MaterialIssueDate__startswith=prefix
+        ).count()
+
+        return Response({
+            "month": month,
+            "year": year,
+            "invoice_entries": invoice_count,
+            "onward_challan_entries": onward_challan_count,
+            "material_issue_entries": material_issue_count,
+            "total_entries": (
+                invoice_count +
+                onward_challan_count +
+                material_issue_count
+            )
+        })

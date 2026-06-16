@@ -496,57 +496,216 @@ class MonthWiseInvoiceReportAPIView(APIView):
 
 
 
+# class UpdateItemWiseMinMaxAPIView(APIView):
+#     def get(self, request , pk=None):
+#         queryset = UpdateItemWiseMinMax.objects.all().order_by('-id')
+#         serializer = UpdateItemWiseMinMaxSerializer(queryset,many=True)
+#         return Response(
+#             {
+#                 "message": "Data fetched successfully",
+#                 "data": serializer.data
+#             },
+#             status=status.HTTP_200_OK
+#         )
+
+#     # ✅ POST API
+#     def post(self, request):
+#         serializer = UpdateItemWiseMinMaxSerializer(
+#             data=request.data
+#         )
+#         if serializer.is_valid():
+#             serializer.save()
+#             return Response(
+#                 {
+#                     "message": "Data created successfully",
+#                     "data": serializer.data
+#                 },
+#                 status=status.HTTP_201_CREATED
+#             )
+
+#         return Response(
+#             {
+#                 "errors": serializer.errors
+#             },
+#             status=status.HTTP_400_BAD_REQUEST
+#         )
+
+
+#     # ✅ PUT API
+#     def put(self, request, pk):
+#         try:
+#             instance = UpdateItemWiseMinMax.objects.get(id=pk)
+#         except UpdateItemWiseMinMax.DoesNotExist:
+#             return Response(
+#                 {
+#                     "error": "Data not found"
+#                 },
+#                 status=status.HTTP_404_NOT_FOUND
+#             )
+
+#         serializer = UpdateItemWiseMinMaxSerializer(
+#             instance,
+#             data=request.data
+#         )
+
+#         if serializer.is_valid():
+
+#             serializer.save()
+
+#             return Response(
+#                 {
+#                     "message": "Data updated successfully",
+#                     "data": serializer.data
+#                 },
+#                 status=status.HTTP_200_OK
+#             )
+
+#         return Response(
+#             {
+#                 "errors": serializer.errors
+#             },
+#             status=status.HTTP_400_BAD_REQUEST
+#         )
+
+
+#     # ✅ DELETE API
+#     def delete(self, request, pk):
+#         try:
+#             instance = UpdateItemWiseMinMax.objects.get(id=pk)
+#         except UpdateItemWiseMinMax.DoesNotExist:
+#             return Response(
+#                 {
+#                     "error": "Data not found"
+#                 },
+#                 status=status.HTTP_404_NOT_FOUND
+#             )
+#         instance.delete()
+#         return Response(
+#             {
+#                 "message": "Data deleted successfully"
+#             },
+#             status=status.HTTP_200_OK
+#         )
+    
+
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework.permissions import IsAuthenticated
+
+from All_Masters.models import ItemTable
+from .models import UpdateItemWiseMinMax
+
 class UpdateItemWiseMinMaxAPIView(APIView):
-    def get(self, request , pk=None):
-        queryset = UpdateItemWiseMinMax.objects.all().order_by('-id')
-        serializer = UpdateItemWiseMinMaxSerializer(queryset,many=True)
+
+    # ===================== GET =====================
+
+    def get(self, request):
+
+        main_group = request.GET.get("main_group")
+        item_group = request.GET.get("item_group")
+        item_search = request.GET.get("ItemSearch")
+
+        items = ItemTable.objects.all()
+
+        if main_group and main_group != "ALL":
+            items = items.filter(main_group=main_group)
+
+        if item_group and item_group != "ALL":
+            items = items.filter(item_group=item_group)
+
+        if item_search:
+            items = items.filter(
+                part_no__icontains=item_search
+            )
+
+        minmax_dict = {}
+
+        latest_records = UpdateItemWiseMinMax.objects.order_by("-id")
+
+        for obj in latest_records:
+            if obj.item_no not in minmax_dict:
+                minmax_dict[obj.item_no] = obj
+
+        data = []
+
+        for item in items:
+
+            mm = minmax_dict.get(item.part_no)
+
+            data.append({
+                "id": mm.id if mm else None,
+                "item_no": item.part_no,
+                "item_code": item.Part_Code,
+                "description": item.Name_Description,
+                "item_groups": item.item_group,
+                "main_groups": item.main_group,
+                "unit": item.Unit_Code,
+                "tariff_no": item.HSN_SAC_Code,
+                "min_level": mm.min_level if mm else 0,
+                "re_order_level": mm.re_order_level if mm else 0,
+                "max_level": mm.max_level if mm else 0,
+                "min_order": mm.min_order if mm else 0,
+                "max_order": mm.max_order if mm else 0,
+                "grn_tol_sub": mm.grn_tol_sub if mm else 0,
+                "grn_tol_add": mm.grn_tol_add if mm else 0,
+                "user": mm.user if mm else ""
+            })
+
         return Response(
             {
                 "message": "Data fetched successfully",
-                "data": serializer.data
+                "count": len(data),
+                "data": data
             },
             status=status.HTTP_200_OK
         )
 
-    # ✅ POST API
+    # ===================== POST =====================
+
     def post(self, request):
-        serializer = UpdateItemWiseMinMaxSerializer(
-            data=request.data
-        )
-        if serializer.is_valid():
-            serializer.save()
+
+        item_no = request.data.get("item_no")
+
+        if not item_no:
             return Response(
                 {
-                    "message": "Data created successfully",
-                    "data": serializer.data
+                    "message": "item_no is required"
                 },
-                status=status.HTTP_201_CREATED
+                status=400
             )
 
-        return Response(
-            {
-                "errors": serializer.errors
-            },
-            status=status.HTTP_400_BAD_REQUEST
-        )
+        latest_record = UpdateItemWiseMinMax.objects.filter(
+            item_no=item_no
+        ).order_by("-id").first()
 
+        if latest_record:
 
-    # ✅ PUT API
-    def put(self, request, pk):
-        try:
-            instance = UpdateItemWiseMinMax.objects.get(id=pk)
-        except UpdateItemWiseMinMax.DoesNotExist:
-            return Response(
-                {
-                    "error": "Data not found"
-                },
-                status=status.HTTP_404_NOT_FOUND
+            # old duplicate records delete
+            UpdateItemWiseMinMax.objects.filter(
+                item_no=item_no
+            ).exclude(
+                id=latest_record.id
+            ).delete()
+
+            serializer = UpdateItemWiseMinMaxSerializer(
+                latest_record,
+                data=request.data
             )
 
-        serializer = UpdateItemWiseMinMaxSerializer(
-            instance,
-            data=request.data
-        )
+            message = "Data updated successfully"
+
+        else:
+
+            serializer = UpdateItemWiseMinMaxSerializer(
+                data=request.data
+            )
+
+            message = "Data created successfully"
 
         if serializer.is_valid():
 
@@ -554,40 +713,40 @@ class UpdateItemWiseMinMaxAPIView(APIView):
 
             return Response(
                 {
-                    "message": "Data updated successfully",
+                    "message": message,
                     "data": serializer.data
                 },
                 status=status.HTTP_200_OK
             )
 
         return Response(
-            {
-                "errors": serializer.errors
-            },
+            serializer.errors,
             status=status.HTTP_400_BAD_REQUEST
         )
 
+    # ===================== DELETE =====================
 
-    # ✅ DELETE API
     def delete(self, request, pk):
+
         try:
-            instance = UpdateItemWiseMinMax.objects.get(id=pk)
+            obj = UpdateItemWiseMinMax.objects.get(id=pk)
+
         except UpdateItemWiseMinMax.DoesNotExist:
+
             return Response(
                 {
-                    "error": "Data not found"
+                    "message": "Data not found"
                 },
-                status=status.HTTP_404_NOT_FOUND
+                status=404
             )
-        instance.delete()
+
+        obj.delete()
+
         return Response(
             {
-                "message": "Data deleted successfully"
-            },
-            status=status.HTTP_200_OK
+                "message": "Deleted Successfully"
+            }
         )
-    
-
 
 class DispatchPlanAPIView(APIView):
 

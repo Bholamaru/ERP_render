@@ -1222,3 +1222,343 @@ class OutwardMonthlyEntryAPIView(APIView):
                 material_issue_count
             )
         })
+    
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from Planning.models import UpdateItemWiseMinMax
+
+
+class UpdateItemWiseMinMaxAPIView(APIView):
+
+    def get(self, request):
+
+        queryset = UpdateItemWiseMinMax.objects.all().order_by("item_no")
+
+        data = []
+
+        for obj in queryset:
+            data.append({
+                "id": obj.id,
+                "item_no": obj.item_no,
+                "item_code": obj.item_code,
+                "description": obj.description,
+                "item_groups": obj.item_groups,
+                "main_groups": obj.main_groups,
+                "unit": obj.unit,
+                "tariff_no": obj.tariff_no,
+                "min_level": obj.min_level,
+                "re_order_level": obj.re_order_level,
+                "max_level": obj.max_level,
+                "min_order": obj.min_order,
+                "max_order": obj.max_order,
+                "grn_tol_sub": obj.grn_tol_sub,
+                "grn_tol_add": obj.grn_tol_add,
+                "user": obj.user,
+            })
+
+        return Response(
+            {
+                "status": True,
+                "count": queryset.count(),
+                "data": data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from Sales.models import NewSalesItemdetails
+
+
+class FGItemListAPIView(APIView):
+
+    def get(self, request):
+
+        items = (
+            NewSalesItemdetails.objects
+            .filter(item_no__startswith="FG")
+            .values(
+                "item_no",
+                "item_code",
+                "item_description",
+                "uom",
+                "hsn_code",
+                "rate"
+            )
+            .distinct()
+            .order_by("item_no")
+        )
+
+        data = []
+
+        for item in items:
+            data.append({
+                "item_no": item.get("item_no") or "",
+                "item_code": item.get("item_code") or "",
+                "description": item.get("item_description") or "",
+                "item_groups": "FG",
+                "main_groups": "FG",
+                "unit": item.get("uom") or "",
+                "tariff_no/hsn_code": item.get("hsn_code") or "",
+                "min_level": 0,
+                "re_order_level": 0,
+                "max_level": 0,
+                "rate": item.get("rate") or 0,
+            })
+
+        return Response(
+            {
+                "status": True,
+                "count": len(data),
+                "data": data,
+            },
+            status=status.HTTP_200_OK,
+        )
+    
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from Planning.models import UpdateItemWiseMinMax
+from Sales.models import NewSalesItemdetails
+
+
+# class ItemMasterAPIView(APIView):
+
+#     def get(self, request):
+
+#         data = []
+
+#         # Existing Item Master Data
+#         queryset = UpdateItemWiseMinMax.objects.all().order_by("item_no")
+
+#         for obj in queryset:
+#             data.append({
+#                 "id": obj.id,
+#                 "item_no": obj.item_no,
+#                 "item_code": obj.item_code,
+#                 "description": obj.description,
+#                 "item_groups": obj.item_groups,
+#                 "main_groups": obj.main_groups,
+#                 "unit": obj.unit,
+#                 "tariff_no": obj.tariff_no,
+#                 "min_level": obj.min_level,
+#                 "re_order_level": obj.re_order_level,
+#                 "max_level": obj.max_level,
+#                 "min_order": obj.min_order,
+#                 "max_order": obj.max_order,
+#                 "grn_tol_sub": obj.grn_tol_sub,
+#                 "grn_tol_add": obj.grn_tol_add,
+#                 "rate": 0,
+#                 "user": obj.user,
+#             })
+
+#         # Existing item numbers to avoid duplicates
+#         existing_item_nos = set(
+#             UpdateItemWiseMinMax.objects.values_list("item_no", flat=True)
+#         )
+
+#         # FG Items
+#         fg_items = (
+#             NewSalesItemdetails.objects
+#             .filter(item_no__startswith="FG")
+#             .values(
+#                 "item_no",
+#                 "item_code",
+#                 "item_description",
+#                 "uom",
+#                 "hsn_code",
+#                 "rate",
+#             )
+#             .distinct()
+#             .order_by("item_no")
+#         )
+
+#         for item in fg_items:
+
+#             if item["item_no"] in existing_item_nos:
+#                 continue
+
+#             data.append({
+#                 "id": None,
+#                 "item_no": item.get("item_no") or "",
+#                 "item_code": item.get("item_code") or "",
+#                 "description": item.get("item_description") or "",
+#                 "item_groups": "FG",
+#                 "main_groups": "FG",
+#                 "unit": item.get("uom") or "",
+#                 "tariff_no": item.get("hsn_code") or "",
+#                 "min_level": 0,
+#                 "re_order_level": 0,
+#                 "max_level": 0,
+#                 "min_order": 0,
+#                 "max_order": 0,
+#                 "grn_tol_sub": 0,
+#                 "grn_tol_add": 0,
+#                 "rate": item.get("rate") or 0,
+#                 "user": "",
+#             })
+
+#         return Response(
+#             {
+#                 "status": True,
+#                 "count": len(data),
+#                 "data": data,
+#             },
+#             status=status.HTTP_200_OK,
+#         )
+
+
+from collections import defaultdict
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from Planning.models import UpdateItemWiseMinMax
+from Sales.models import NewSalesItemdetails
+from All_Masters.models import BOMItem
+from Production.models import ProductionEntry
+
+
+class ItemMasterAPIView(APIView):
+
+    def get(self, request):
+
+        data = []
+
+        # -------------------------------
+        # Calculate Stock for all items
+        # -------------------------------
+        stock_dict = {}
+
+        item_list = (
+            BOMItem.objects.values_list("item__Part_Code", flat=True)
+            .distinct()
+        )
+
+        for part_no in item_list:
+
+            bom_qs = BOMItem.objects.filter(
+                item__Part_Code=part_no
+            )
+
+            if not bom_qs.exists():
+                continue
+
+            finish_bom = bom_qs.filter(Operation__icontains="FINISH")
+
+            if finish_bom.exists():
+                final_bom = finish_bom.first()
+            else:
+                final_bom = max(
+                    bom_qs,
+                    key=lambda x: int(x.OPNo) if str(x.OPNo).isdigit() else 0
+                )
+
+            final_opno = str(final_bom.OPNo).strip()
+
+            total_qty = (
+                ProductionEntry.objects.filter(
+                    item__icontains=part_no,
+                    operation__startswith=final_opno
+                )
+                .aggregate(total=Sum("prod_qty"))
+            )["total"] or 0
+
+            stock_dict[part_no] = round(total_qty, 2)
+
+        # ---------------------------------
+        # Existing Item Master Data
+        # ---------------------------------
+
+        queryset = UpdateItemWiseMinMax.objects.all().order_by("item_no")
+
+        for obj in queryset:
+
+            stock = stock_dict.get(obj.item_code, 0)
+
+            data.append({
+                "id": obj.id,
+                "item_no": obj.item_no,
+                "item_code": obj.item_code,
+                "description": obj.description,
+                "item_groups": obj.item_groups,
+                "main_groups": obj.main_groups,
+                "unit": obj.unit,
+                "tariff_no": obj.tariff_no,
+                "min_level": obj.min_level,
+                "re_order_level": obj.re_order_level,
+                "max_level": obj.max_level,
+                "min_order": obj.min_order,
+                "max_order": obj.max_order,
+                "grn_tol_sub": obj.grn_tol_sub,
+                "grn_tol_add": obj.grn_tol_add,
+                "rate": 0,
+                "stock": stock,
+                "user": obj.user,
+            })
+
+        existing_item_nos = set(
+            UpdateItemWiseMinMax.objects.values_list(
+                "item_no",
+                flat=True
+            )
+        )
+
+        fg_items = (
+            NewSalesItemdetails.objects
+            .filter(item_no__startswith="FG")
+            .values(
+                "item_no",
+                "item_code",
+                "item_description",
+                "uom",
+                "hsn_code",
+                "rate",
+            )
+            .distinct()
+            .order_by("item_no")
+        )
+
+        for item in fg_items:
+
+            if item["item_no"] in existing_item_nos:
+                continue
+
+            stock = stock_dict.get(item.get("item_code"), 0)
+
+            data.append({
+                "id": None,
+                "item_no": item.get("item_no") or "",
+                "item_code": item.get("item_code") or "",
+                "description": item.get("item_description") or "",
+                "item_groups": "FG",
+                "main_groups": "FG",
+                "unit": item.get("uom") or "",
+                "tariff_no": item.get("hsn_code") or "",
+                "min_level": 0,
+                "re_order_level": 0,
+                "max_level": 0,
+                "min_order": 0,
+                "max_order": 0,
+                "grn_tol_sub": 0,
+                "grn_tol_add": 0,
+                "rate": item.get("rate") or 0,
+                "stock": stock,
+                "user": "",
+            })
+
+        return Response(
+            {
+                "status": True,
+                "count": len(data),
+                "data": data,
+            },
+            status=status.HTTP_200_OK,
+        )

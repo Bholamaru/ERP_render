@@ -25,4 +25,13 @@ urlpatterns = [
      # Store
      path("store/inward/",InwardMonthlyEntryAPIView.as_view(),name="Inward-monthly"),
      path("store/outward/",OutwardMonthlyEntryAPIView.as_view(),name="Outward-monthly"),
+
+     path(
+        "min-max/",
+        UpdateItemWiseMinMaxAPIView.as_view(),
+        name="update-item-wise-min-max",
+    ),
+    path("fgitem",FGItemListAPIView.as_view(),),
+    path("store/min-max/level",ItemMasterAPIView.as_view(),name='minmax-level'),
 ]
+    

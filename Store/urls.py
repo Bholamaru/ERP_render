@@ -103,4 +103,7 @@ urlpatterns = [
 
     path("grn/", GrnGeneralDetailAPIView.as_view(), name="grn-list"),
 
+    path("gate-entrydata/inward/",GeneralDetailsInwardAPIView.as_view(),name="GateEntrydata-for-inwardchallan"),
+    path("gate-entry/purchaseGrn/",GeneralDetailsPurchaseGrnAPIView.as_view(),name='GateEntry-for-purchaseGrn'),
+
 ]

@@ -4133,3 +4133,13 @@ class GrnGeneralDetailAPIView(APIView):
             },
             status=status.HTTP_200_OK
         )
+    
+
+
+class GeneralDetailsInwardAPIView(generics.ListAPIView):
+    queryset = GeneralDetails.objects.filter(Type="57F4GRN").order_by("-id")
+    serializer_class = GeneralDetailsSerializer
+
+class GeneralDetailsPurchaseGrnAPIView(generics.ListAPIView):
+    queryset = GeneralDetails.objects.filter(Type="PurchaseGRN").order_by("-id")
+    serializer_class = GeneralDetailsSerializer

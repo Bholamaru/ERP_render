@@ -1562,3 +1562,229 @@ class ItemMasterAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+    
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from Production.models import ProductionEntry
+
+
+# class ProductionReworkReportAPIView(APIView):
+
+#     def get(self, request):
+
+#         queryset = ProductionEntry.objects.all().order_by("-id")
+
+#         data = []
+
+#         for obj in queryset:
+
+#             # Item parsing
+#             item_no = ""
+#             item_code = ""
+#             item_description = ""
+
+#             if obj.item:
+#                 item_parts = [x.strip() for x in obj.item.split("|")]
+
+#                 if len(item_parts) >= 3:
+#                     item_no = item_parts[0]
+#                     item_code = item_parts[1]
+#                     item_description = item_parts[2]
+
+#             # Operation parsing
+#             part_no = ""
+#             operation_no = ""
+
+#             if obj.operation:
+#                 op_parts = [x.strip() for x in obj.operation.split("|")]
+
+#                 if len(op_parts) >= 2:
+#                     operation_no = op_parts[0]
+#                     part_no = op_parts[1]
+
+#             # Qty conversion
+#             try:
+#                 prod_qty = float(obj.prod_qty or 0)
+#             except:
+#                 prod_qty = 0
+
+#             try:
+#                 rework_qty = float(obj.rework_qty or 0)
+#             except:
+#                 rework_qty = 0
+
+#             # Percentage
+#             percentage = 0
+#             if prod_qty > 0:
+#                 percentage = round((rework_qty * 100) / prod_qty, 2)
+
+#             data.append({
+#                 "id": obj.id,
+#                 "item_no": item_no,
+#                 "item_code": item_code,
+#                 "item_description": item_description,
+#                 "part_no": part_no,
+#                 "operation": operation_no,
+#                 "prod_qty": prod_qty,
+#                 "rework_qty": rework_qty,
+#                 "percentage": percentage,
+#             })
+
+#         return Response(data)
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from Production.models import ProductionEntry
+
+
+class ProductionReworkReportAPIView(APIView):
+
+    def get(self, request):
+
+        from_date = request.GET.get("from_date")
+        to_date = request.GET.get("to_date")
+
+        queryset = ProductionEntry.objects.all().order_by("-id")
+
+        if from_date:
+            queryset = queryset.filter(Date__gte=from_date)
+
+        if to_date:
+            queryset = queryset.filter(Date__lte=to_date)
+
+        data = []
+
+        for obj in queryset:
+
+            # Parse item field
+            item_no = ""
+            item_code = ""
+            item_description = ""
+
+            if obj.item:
+                item_parts = [i.strip() for i in obj.item.split("|")]
+                if len(item_parts) >= 3:
+                    item_no = item_parts[0]
+                    item_code = item_parts[1]
+                    item_description = item_parts[2]
+
+            # Parse operation field
+            operation = ""
+            part_no = ""
+
+            if obj.operation:
+                op_parts = [i.strip() for i in obj.operation.split("|")]
+                if len(op_parts) >= 2:
+                    operation = op_parts[0]
+                    part_no = op_parts[1]
+
+            # Convert quantities
+            try:
+                prod_qty = float(obj.prod_qty or 0)
+            except (ValueError, TypeError):
+                prod_qty = 0
+
+            try:
+                rework_qty = float(obj.rework_qty or 0)
+            except (ValueError, TypeError):
+                rework_qty = 0
+
+            # Calculate percentage
+            percentage = round((rework_qty * 100 / prod_qty), 2) if prod_qty else 0
+
+            data.append({
+                "id": obj.id,
+                "date": obj.Date,
+                "item_no": item_no,
+                "item_code": item_code,
+                "item_description": item_description,
+                "operation": operation,
+                "part_no": part_no,
+                "prod_qty": prod_qty,
+                "rework_qty": rework_qty,
+                "percentage": percentage,
+            })
+
+        return Response(data)
+    
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from Production.models import ProductionEntry
+
+
+class ProductionRejectReportAPIView(APIView):
+
+    def get(self, request):
+
+        from_date = request.GET.get("from_date")
+        to_date = request.GET.get("to_date")
+
+        queryset = ProductionEntry.objects.all().order_by("-id")
+
+        if from_date:
+            queryset = queryset.filter(Date__gte=from_date)
+
+        if to_date:
+            queryset = queryset.filter(Date__lte=to_date)
+
+        data = []
+
+        for obj in queryset:
+
+            # Parse item
+            item_no = ""
+            item_code = ""
+            item_description = ""
+
+            if obj.item:
+                item_parts = [i.strip() for i in obj.item.split("|")]
+
+                if len(item_parts) >= 3:
+                    item_no = item_parts[0]
+                    item_code = item_parts[1]
+                    item_description = item_parts[2]
+
+            # Parse operation
+            operation = ""
+            part_no = ""
+
+            if obj.operation:
+                op_parts = [i.strip() for i in obj.operation.split("|")]
+
+                if len(op_parts) >= 2:
+                    operation = op_parts[0]
+                    part_no = op_parts[1]
+
+            # Convert quantities
+            try:
+                prod_qty = float(obj.prod_qty or 0)
+            except (ValueError, TypeError):
+                prod_qty = 0
+
+            try:
+                reject_qty = float(obj.reject_qty or 0)
+            except (ValueError, TypeError):
+                reject_qty = 0
+
+            # Calculate reject percentage
+            percentage = 0
+            if prod_qty > 0:
+                percentage = round((reject_qty * 100) / prod_qty, 2)
+
+            data.append({
+                "id": obj.id,
+                "date": obj.Date,
+                "item_no": item_no,
+                "item_code": item_code,
+                "item_description": item_description,
+                "operation": operation,
+                "part_no": part_no,
+                "prod_qty": prod_qty,
+                "reject_qty": reject_qty,
+                "percentage": percentage,
+            })
+
+        return Response(data)

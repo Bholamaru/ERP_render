@@ -33,5 +33,10 @@ urlpatterns = [
     ),
     path("fgitem",FGItemListAPIView.as_view(),),
     path("store/min-max/level",ItemMasterAPIView.as_view(),name='minmax-level'),
+
+
+    # Quality
+    path("Quality/rework_qty/",ProductionReworkReportAPIView.as_view(),name="Production-rework-qty-datewise"),
+    path("Quality/reject_qty/",ProductionRejectReportAPIView.as_view(),name='Production-Reject_qty-datewise')
 ]
     

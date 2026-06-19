@@ -1788,3 +1788,113 @@ class ProductionRejectReportAPIView(APIView):
             })
 
         return Response(data)
+
+
+
+from datetime import datetime, timedelta
+from collections import defaultdict
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from Production.models import ProductionEntry
+
+
+class ProductionRejectMonthWiseAPIView(APIView):
+
+    def get(self, request):
+
+        year = request.GET.get("year")
+        month = request.GET.get("month")
+
+        if not year or not month:
+            return Response({
+                "error": "year and month are required"
+            }, status=400)
+
+        month = int(month)
+        year = int(year)
+
+        start_date = datetime(year, month, 1).date()
+
+        if month == 12:
+            end_date = datetime(year + 1, 1, 1).date() - timedelta(days=1)
+        else:
+            end_date = datetime(year, month + 1, 1).date() - timedelta(days=1)
+
+        queryset = ProductionEntry.objects.filter(
+            Date__gte=str(start_date),
+            Date__lte=str(end_date)
+        )
+
+        reject_data = defaultdict(float)
+
+        for obj in queryset:
+            try:
+                qty = float(obj.reject_qty or 0)
+            except (ValueError, TypeError):
+                qty = 0
+
+            reject_data[obj.Date] += qty
+
+        result = []
+
+        current = start_date
+
+        while current <= end_date:
+            date_str = current.strftime("%Y-%m-%d")
+
+            result.append({
+                "date": date_str,
+                "reject_qty": reject_data.get(date_str, 0)
+            })
+
+            current += timedelta(days=1)
+
+        return Response(result)
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from Production.models import ScrapLineRejectionNote
+
+class ScrapRejectMonthTotalAPIView(APIView):
+
+    def get(self, request):
+
+        year = request.GET.get("year")
+        month = request.GET.get("month")
+
+        if not year or not month:
+            return Response(
+                {"error": "year and month are required"},
+                status=400
+            )
+
+        month_str = f"{int(year):04d}-{int(month):02d}"
+
+        queryset = ScrapLineRejectionNote.objects.filter(
+            ScrapRejectionNoteDate__startswith=month_str
+        )
+
+        total_qty = 0
+        remarks = []
+
+        for obj in queryset:
+
+            for item in obj.scrap_items.all():
+                try:
+                    total_qty += float(item.ScrapRejectionQty or 0)
+                except (ValueError, TypeError):
+                    pass
+
+            if obj.ScrapRejectRemark:
+                remarks.append(obj.ScrapRejectRemark)
+
+        return Response({
+            "month": month_str,
+            "total_scrap_rej_qty": total_qty,
+            "remark": ", ".join(set(remarks))
+        })

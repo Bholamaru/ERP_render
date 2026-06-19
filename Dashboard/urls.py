@@ -37,6 +37,9 @@ urlpatterns = [
 
     # Quality
     path("Quality/rework_qty/",ProductionReworkReportAPIView.as_view(),name="Production-rework-qty-datewise"),
-    path("Quality/reject_qty/",ProductionRejectReportAPIView.as_view(),name='Production-Reject_qty-datewise')
+    path("Quality/reject_qty/",ProductionRejectReportAPIView.as_view(),name='Production-Reject_qty-datewise'),
+    path("Quality/trend_rejection/",ProductionRejectMonthWiseAPIView.as_view(),name="Trend_of_rejec_qty_alldays-of-month"),
+    path("Quality/scrap/qty/",ScrapRejectMonthTotalAPIView.as_view(),name="Scrape-Qty-from-production"),
+
 ]
     

@@ -1898,3 +1898,92 @@ class ScrapRejectMonthTotalAPIView(APIView):
             "total_scrap_rej_qty": total_qty,
             "remark": ", ".join(set(remarks))
         })
+    
+
+from decimal import Decimal
+from collections import OrderedDict
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+from Sales.models import Newgstsalesreturn
+
+
+class SalesReturnFinancialYearAPIView(APIView):
+
+    def get(self, request):
+
+        financial_year = request.GET.get("financial_year")
+
+        if not financial_year:
+            return Response(
+                {"error": "financial_year is required. Example: 2025-2026"},
+                status=400
+            )
+
+        try:
+            start_year = int(financial_year.split("-")[0])
+            end_year = int(financial_year.split("-")[1])
+        except:
+            return Response(
+                {"error": "Invalid financial_year format. Example: 2025-2026"},
+                status=400
+            )
+
+        months = OrderedDict([
+            (4, "April"),
+            (5, "May"),
+            (6, "June"),
+            (7, "July"),
+            (8, "August"),
+            (9, "September"),
+            (10, "October"),
+            (11, "November"),
+            (12, "December"),
+            (1, "January"),
+            (2, "February"),
+            (3, "March"),
+        ])
+
+        result = []
+
+        for month_no, month_name in months.items():
+
+            if month_no >= 4:
+                year = start_year
+            else:
+                year = end_year
+
+            sales = Newgstsalesreturn.objects.filter(
+                sales_return_date__year=year,
+                sales_return_date__month=month_no
+            )
+
+            grand_total = Decimal("0")
+            return_qty = Decimal("0")
+
+            customer_set = set()
+            item_count = 0
+
+            for sale in sales:
+
+                if sale.cust_name:
+                    customer_set.add(sale.cust_name)
+
+                items = sale.items.all()
+
+                item_count += items.count()
+
+                for item in items:
+                    grand_total += item.grand_total or Decimal("0")
+                    return_qty += item.return_qty or Decimal("0")
+
+            result.append({
+                "month": month_name,
+                "grand_total": float(grand_total),
+                "return_qty": float(return_qty),
+                "customer_count": len(customer_set),
+                "item_count": item_count,
+            })
+
+        return Response(result)

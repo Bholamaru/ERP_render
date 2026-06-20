@@ -268,6 +268,21 @@ class OOPurchaseSerializer(serializers.ModelSerializer):
             purchase.Ship_To_Add.add(Ship_To_Add)
 
         return purchase
+    
+    def update(self, instance, validated_data):
+
+        validated_data.pop('Item_Detail_Enter', None)
+        validated_data.pop('Gst_Details', None)
+        validated_data.pop('Item_Details_Other', None)
+        validated_data.pop('Schedule_Line', None)
+        validated_data.pop('Ship_To_Add', None)
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        instance.save()
+
+        return instance
 
 
 

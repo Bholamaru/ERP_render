@@ -490,85 +490,254 @@ from .serializers import OOPurchaseSerializer
 from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 
+# class PurchasePOView(APIView):
+#     parser_classes = [JSONParser]
+
+#     def get(self, request, pk=None):
+#         # GET method to retrieve a single or all PurchasePO records
+#         if pk is not None:
+#             try:
+#                 po_info = PurchasePO.objects.get(pk=pk)
+#                 serializer = OOPurchaseSerializer(po_info)
+#                 return Response(serializer.data, status=status.HTTP_200_OK)
+#             except PurchasePO.DoesNotExist:
+#                 raise NotFound(detail="PurchasePO not found with the provided ID")
+        
+#         po_info = PurchasePO.objects.all()
+#         serializer = OOPurchaseSerializer(po_info, many=True)
+#         return Response(serializer.data, status=status.HTTP_200_OK)
+
+#     def delete(self, request, pk=None):
+#         # DELETE method to delete a PurchasePO record by ID (pk)
+#         try:
+#             po = PurchasePO.objects.get(pk=pk)
+#             po.delete()
+#             return Response({"message": "PurchasePO deleted successfully"}, status=status.HTTP_204_NO_CONTENT)
+#         except PurchasePO.DoesNotExist:
+#             raise NotFound(detail="PurchasePO not found with the provided ID")
+
+#     def put(self, request, pk=None):
+#         # PUT method to update PurchasePO and related tables
+#         if pk is None:
+#             return Response({'error': 'ID is required for updating'}, status=status.HTTP_400_BAD_REQUEST)
+
+#         try:
+#             purchase_po = PurchasePO.objects.get(pk=pk)
+#         except PurchasePO.DoesNotExist:
+#             raise NotFound("PurchasePO not found with the provided ID")
+
+#         # Extract related data from request
+#         related_fields_data = {
+#             'Item_Detail_Enter': request.data.pop('Item_Detail_Enter', []),
+#             'Gst_Details': request.data.pop('Gst_Details', []),
+#             'Item_Details_Other': request.data.pop('Item_Details_Other', []),
+#             'Schedule_Line': request.data.pop('Schedule_Line', []),
+#             'Ship_To_Add': request.data.pop('Ship_To_Add', []),
+#         }
+
+#         # Update main PurchasePO data
+#         serializer = OOPurchaseSerializer(purchase_po, data=request.data, partial=True)
+#         if serializer.is_valid():
+#             serializer.save()
+#         else:
+#             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+#         # Helper function to update or create related objects
+#         def update_related_objects(m2m_field, model_class, items_data):
+#             related_manager = getattr(purchase_po, m2m_field)
+#             related_manager.clear()
+
+#             for item_data in items_data:
+#                 if 'id' in item_data:
+#                     try:
+#                         obj = model_class.objects.get(id=item_data['id'])
+#                         for field, value in item_data.items():
+#                             setattr(obj, field, value)
+#                         obj.save()
+#                     except model_class.DoesNotExist:
+#                         obj = model_class.objects.create(**item_data)
+#                 else:
+#                     obj = model_class.objects.create(**item_data)
+
+#                 related_manager.add(obj)
+
+#         # Update all related many-to-many fields
+#         update_related_objects('Item_Detail_Enter', ItemDetail, related_fields_data['Item_Detail_Enter'])
+#         update_related_objects('Gst_Details', GSTDetails, related_fields_data['Gst_Details'])
+#         update_related_objects('Item_Details_Other', ItemDetailsOther, related_fields_data['Item_Details_Other'])
+#         update_related_objects('Schedule_Line', ScheduleLine, related_fields_data['Schedule_Line'])
+#         update_related_objects('Ship_To_Add', ShipToAdd, related_fields_data['Ship_To_Add'])
+
+#         return Response({'message': 'PurchasePO and related data updated successfully'}, status=status.HTTP_200_OK)
+
+
+
+
+
 class PurchasePOView(APIView):
     parser_classes = [JSONParser]
 
     def get(self, request, pk=None):
-        # GET method to retrieve a single or all PurchasePO records
-        if pk is not None:
+
+        if pk:
             try:
-                po_info = PurchasePO.objects.get(pk=pk)
-                serializer = OOPurchaseSerializer(po_info)
-                return Response(serializer.data, status=status.HTTP_200_OK)
+                purchase = PurchasePO.objects.get(pk=pk)
             except PurchasePO.DoesNotExist:
-                raise NotFound(detail="PurchasePO not found with the provided ID")
-        
-        po_info = PurchasePO.objects.all()
-        serializer = OOPurchaseSerializer(po_info, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
+                return Response(
+                    {"error": "PurchasePO not found"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            serializer = OOPurchaseSerializer(purchase)
+            return Response(serializer.data)
+
+        purchase = PurchasePO.objects.all().order_by("-id")
+        serializer = OOPurchaseSerializer(purchase, many=True)
+        return Response(serializer.data)
 
     def delete(self, request, pk=None):
-        # DELETE method to delete a PurchasePO record by ID (pk)
+
+        if pk is None:
+            return Response(
+                {"error": "ID is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         try:
-            po = PurchasePO.objects.get(pk=pk)
-            po.delete()
-            return Response({"message": "PurchasePO deleted successfully"}, status=status.HTTP_204_NO_CONTENT)
+            purchase = PurchasePO.objects.get(pk=pk)
         except PurchasePO.DoesNotExist:
-            raise NotFound(detail="PurchasePO not found with the provided ID")
+            return Response(
+                {"error": "PurchasePO not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        purchase.delete()
+
+        return Response(
+            {"message": "PurchasePO deleted successfully"},
+            status=status.HTTP_204_NO_CONTENT
+        )
 
     def put(self, request, pk=None):
-        # PUT method to update PurchasePO and related tables
+
         if pk is None:
-            return Response({'error': 'ID is required for updating'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"error": "ID is required"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         try:
             purchase_po = PurchasePO.objects.get(pk=pk)
         except PurchasePO.DoesNotExist:
-            raise NotFound("PurchasePO not found with the provided ID")
+            return Response(
+                {"error": "PurchasePO not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
-        # Extract related data from request
-        related_fields_data = {
-            'Item_Detail_Enter': request.data.pop('Item_Detail_Enter', []),
-            'Gst_Details': request.data.pop('Gst_Details', []),
-            'Item_Details_Other': request.data.pop('Item_Details_Other', []),
-            'Schedule_Line': request.data.pop('Schedule_Line', []),
-            'Ship_To_Add': request.data.pop('Ship_To_Add', []),
-        }
+        data = request.data.copy()
+          # 👇 Yahan print lagao
+        # Handle Approved_Status from frontend 
+        status_mapping = { "pending": "Pending", "approved": "Approved", "rejected": "Rejected", }
+        if "Approved_Status" in data and data["Approved_Status"]:
+            status = str(data["Approved_Status"]).strip().lower()
+            data["Approved_Status"] = status_mapping.get(status, data["Approved_Status"])
 
-        # Update main PurchasePO data
-        serializer = OOPurchaseSerializer(purchase_po, data=request.data, partial=True)
+        item_detail_data = data.pop("Item_Detail_Enter", [])
+        gst_detail_data = data.pop("Gst_Details", [])
+        item_other_data = data.pop("Item_Details_Other", [])
+        schedule_data = data.pop("Schedule_Line", [])
+        ship_data = data.pop("Ship_To_Add", [])
+
+        serializer = OOPurchaseSerializer(
+            purchase_po,
+            data=data,
+            partial=True
+        )
+
         if serializer.is_valid():
             serializer.save()
         else:
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+            print(serializer.errors)
+            return Response(
+                serializer.errors,
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
-        # Helper function to update or create related objects
-        def update_related_objects(m2m_field, model_class, items_data):
-            related_manager = getattr(purchase_po, m2m_field)
-            related_manager.clear()
+        def update_related(manager, model, items):
 
-            for item_data in items_data:
-                if 'id' in item_data:
+            manager.clear()
+
+            for item in items:
+
+                item = item.copy()
+
+                obj_id = item.pop("id", None)
+
+                if obj_id:
+
                     try:
-                        obj = model_class.objects.get(id=item_data['id'])
-                        for field, value in item_data.items():
-                            setattr(obj, field, value)
+                        obj = model.objects.get(id=obj_id)
+
+                        for key, value in item.items():
+                            setattr(obj, key, value)
+
                         obj.save()
-                    except model_class.DoesNotExist:
-                        obj = model_class.objects.create(**item_data)
+
+                    except model.DoesNotExist:
+
+                        obj = model.objects.create(**item)
+
                 else:
-                    obj = model_class.objects.create(**item_data)
 
-                related_manager.add(obj)
+                    obj = model.objects.create(**item)
 
-        # Update all related many-to-many fields
-        update_related_objects('Item_Detail_Enter', ItemDetail, related_fields_data['Item_Detail_Enter'])
-        update_related_objects('Gst_Details', GSTDetails, related_fields_data['Gst_Details'])
-        update_related_objects('Item_Details_Other', ItemDetailsOther, related_fields_data['Item_Details_Other'])
-        update_related_objects('Schedule_Line', ScheduleLine, related_fields_data['Schedule_Line'])
-        update_related_objects('Ship_To_Add', ShipToAdd, related_fields_data['Ship_To_Add'])
+                manager.add(obj)
 
-        return Response({'message': 'PurchasePO and related data updated successfully'}, status=status.HTTP_200_OK)
+        update_related(
+            purchase_po.Item_Detail_Enter,
+            ItemDetail,
+            item_detail_data
+        )
+
+        update_related(
+            purchase_po.Gst_Details,
+            GSTDetails,
+            gst_detail_data
+        )
+
+        update_related(
+            purchase_po.Item_Details_Other,
+            ItemDetailsOther,
+            item_other_data
+        )
+
+        update_related(
+            purchase_po.Schedule_Line,
+            ScheduleLine,
+            schedule_data
+        )
+
+        update_related(
+            purchase_po.Ship_To_Add,
+            ShipToAdd,
+            ship_data
+        )
+
+        serializer = OOPurchaseSerializer(purchase_po)
+
+        return Response(
+            {
+                "message": "PurchasePO updated successfully",
+                "data": serializer.data
+            },
+            status=200
+        )
+
+
+
+
+
+
 
 
 class PONextCode(APIView):

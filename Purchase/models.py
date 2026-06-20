@@ -440,9 +440,9 @@ class PurchasePO(models.Model):
     AprrovedStatusChoices = [
         ('Approved', 'approved'),
         ('Pending', 'pending'),
-        ('Rejected', 'reject')
+        ('Rejected', 'rejected')
     ]
-    Approved_Status = models.CharField(choices=AprrovedStatusChoices, max_length=10, default='pending')
+    Approved_Status = models.CharField(choices=AprrovedStatusChoices, max_length=10, default='Pending')
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
     is_verified = models.BooleanField(default=False)
 

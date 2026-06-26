@@ -736,10 +736,6 @@ class PurchasePOView(APIView):
 
 
 
-
-
-
-
 class PONextCode(APIView):
     def get(self, request, *args, **kwargs):
         field = request.query_params.get('field')

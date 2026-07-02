@@ -19,7 +19,7 @@ class MyModel(models.Model):
 
 
 class Module(models.Model):
-    name = models.CharField(max_length=100)
+    name = models.CharField(max_length=100,unique=True)
 
 class UserPermission(models.Model):
     user = models.ForeignKey(MyModel, on_delete=models.CASCADE)

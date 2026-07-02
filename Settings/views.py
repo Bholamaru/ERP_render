@@ -14,6 +14,7 @@ from .models import MyModel
 
 @api_view(['POST'])
 def register_user(request):
+
     required_fields = ['username', 'email', 'password', 'PlantName', 'Department', 'FullName', 'MobileNo']
     
     for field in required_fields:
@@ -47,8 +48,6 @@ def register_user(request):
     )
 
     return Response({"message": "User registered successfully"}, status=status.HTTP_201_CREATED)
-
-
 
 
 
@@ -160,6 +159,7 @@ def assign_permissions(request):
                 UserPermission.objects.create(user=user_instance, module=module_instance)
                 assigned_pages.add(page_name)
             except Exception as e:
+                print("ERROR:", repr(e))
                 errors.append(f"Error assigning '{page_name}' under '{module_name}': {str(e)}")
 
         if assigned_pages:
@@ -238,6 +238,10 @@ def login_user(request):
         "VendorsUserManagement": set(),
         "Quality": set(),
         "Sales": set(),
+        "Accounts": set(),
+        "Maintenance": set(),
+        "Dashboard": set(),
+        "ProductionV2": set(),
     }
 
     # Group pages by modules (use your logic here)
@@ -290,7 +294,7 @@ def login_user(request):
                                       "Material GatePass List", "Sales Report", "Customer Sales Order List", 
                                       "Tax Invoice List", "Tax Invoice List Bajaj", "JobWork Invoice List", 
                                       "JobWork DC List", "OutWard 57F4 Challan List", "Debit Note List", 
-                                      "Credit Note List", "GST Sales Return List", "RG1 Register", "Transport List"]:
+                                      "Credit Note List", "GST Sales Return List", "RG1 Register", "Transport List","NewProformaInvoice"]:
                 permissions["Sales"].add(page_name)
 
             # Handle Quality pages
@@ -305,6 +309,115 @@ def login_user(request):
                                         "Customer Complaint List", "Test Master", "Test Report", "Test Master",
                                           "Test Master List"]:
                 permissions["Quality"].add(page_name)
+        
+        # Handle Production V2 pages
+        if page_name in [
+            "Production v2",
+            "Work Order Entry V2",
+            "Work Order Report V2",
+            "Contract Work Order",
+            "Contract Work Order Entry",
+            "Contract Work Order List",
+            "Work Order status entry",
+            "Punching and laser schedule",
+            "Punching program",
+            "Power press",
+        ]:
+            permissions["ProductionV2"].add(page_name)
+            
+        # Handle Accounts pages
+        if page_name in [
+            "Accounts","GL Master",
+            "Bill Passing",
+            "Purchase Bill",
+            "Jobwork Bill",
+            "Direct Bill",
+            "Purchase Register",
+            "TDS Register",
+            "TCS Register",
+            "AC",
+            "Tax Invoice List",
+            "Jobwork Invoice List",
+            "Debit Note List",
+            "Credit Note List",
+            "GST Sales Return List",
+            "GL Ledger",
+            "GST Report",
+            "GSTR1",
+            "HSN/SAC Summary",
+            "GSTR 2",
+            "GSTR 3B",
+            "GSTR ITC_04"
+        ]:
+            permissions["Accounts"].add(page_name)
+
+        # Handle Maintenance pages
+        if page_name in [
+            "Maintenance",
+            "Asset List",
+            "Item Asset Master",
+            "Machine Breakdown",
+            "Breakdown List",
+            "Breakdown Authorisation",
+            "Breakdown Report",
+            "Breakdown Slip",
+            "Machine Repair",
+            "Repair Entry",
+            "Repair List",
+            "Machine Preventive",
+            "Machine Preventive Entry",
+            "Machine Preventive Report",
+            "Machine Preventive Schedule",
+            "Machine Preventive Setup",
+            "Tool Management"
+        ]:
+            permissions["Maintenance"].add(page_name)
+            
+        # Handle Dashboard pages
+        if page_name in [
+            "Dashboard",
+
+            # Financial
+            "Financial",
+            "Alerts",
+            "Total Records",
+
+            # Sales Dashboard
+            "Sales and Purchase",
+            "Daily Sales",
+            "Monthly Sales",
+            "Top 5 Sales Customer",
+            "Top 5 Sales Item",
+            "Item Wise Dispatch",
+            "Business Plan",
+            "State Wise Sales",
+
+            # Purchase Dashboard
+            "Monthly Purchase",
+            "Daily Purchase",
+            "Purchase Orders",
+            "Top 5 Suppliers",
+            "Top 5 Purchase Items",
+            "GRN Value Summary",
+            "GRN Value Details",
+            "Supplier Rating Summary",
+
+            # Store Dashboard
+            "Favorite Item Stock",
+            "Min/Max Levels",
+            "Inward Stock Distribution",
+            "Outward Stock Distribution",
+            "Material Issue Challan",
+            "Item Wise Stock Report",
+
+             # Quality Dashboard
+            "Trend Of Rejection % At Operation Level",
+                "Item Wise Reject",
+                "Item Wise Rework",
+                "Scrap Value Report",
+                "Sales Return Customer",
+        ]:
+            permissions["Dashboard"].add(page_name)
 
             # Handle Vendors User Management
         if page_name in ["VendorsUserManagement"]:

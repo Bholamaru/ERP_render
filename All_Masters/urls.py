@@ -187,4 +187,9 @@ urlpatterns = [
 
     path('tools/', ToolManagementAPIView.as_view(), name='tools-add-operation-wise'),
     path('item-master-filtered/', ItemMasterFilteredAPIView.as_view(), name='item-master-filtered' ),
+    path(
+        "operation-master/",
+        OperationMasterAPIView.as_view(),
+        name="operation-master",
+    ),
 ]

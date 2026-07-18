@@ -20,3 +20,23 @@ def Create_RFQ_No():
             if not RFQ.objects.filter(rfq_no=rfq_no).exists():
                  return rfq_no
         raise ValueError("No available rfq numbers left for the current year range.")
+
+
+from datetime import datetime
+from .models import PurchasePO
+
+def Create_PO_No():
+    current_year = datetime.now().year % 100      # e.g. 26
+    next_year = (datetime.now().year + 1) % 100   # e.g. 27
+
+    # Prefix becomes "2627"
+    prefix = f"{current_year:02d}{next_year:02d}"
+
+    # Counter: 00001 -> 99999
+    for counter in range(1, 100000):
+        po_no = f"{prefix}{counter:05d}"   # 262700001
+
+        if not PurchasePO.objects.filter(PoNo=po_no).exists():
+            return po_no
+
+    raise ValueError("No available PO numbers left for the current financial year.")

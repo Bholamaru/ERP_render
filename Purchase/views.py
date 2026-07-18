@@ -440,30 +440,30 @@ class RegisterPO(APIView):
     def post(self, request, *args, **kwargs):
         data = request.data
 
-        field = data.get('field')
-        PoNo = data.get('PoNo')
-        EnquiryNo = data.get('EnquiryNo')
+        # field = data.get('field')
+        # PoNo = data.get('PoNo')
+        # EnquiryNo = data.get('EnquiryNo')
 
-        # Validate that required fields are provided
-        if not field or not PoNo or not EnquiryNo:
-            return Response({'error': 'Field, PoNo, and EnquiryNo are required.'}, status=status.HTTP_400_BAD_REQUEST)
+        # # Validate that required fields are provided
+        # if not field or not PoNo or not EnquiryNo:
+        #     return Response({'error': 'Field, PoNo, and EnquiryNo are required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Extract the year from PoNo (assuming it's the first 4 digits)
-        year = PoNo[:4]
+        # # Extract the year from PoNo (assuming it's the first 4 digits)
+        # year = PoNo[:4]
 
-        # Get the latest code for the specified field and year
-        latest_purchase = PurchasePO.objects.filter(field=field, PoNo__startswith=year).aggregate(Max('PoNo'))
-        latest_code = latest_purchase['PoNo__max']
+        # # Get the latest code for the specified field and year
+        # latest_purchase = PurchasePO.objects.filter(field=field, PoNo__startswith=year).aggregate(Max('PoNo'))
+        # latest_code = latest_purchase['PoNo__max']
 
-        # Generate next code based on the PoNo format
-        if latest_code:
-            latest_number = int(latest_code[4:])
-            next_code_number = latest_number + 1
-        else:
-            next_code_number = 1
+        # # Generate next code based on the PoNo format
+        # if latest_code:
+        #     latest_number = int(latest_code[4:])
+        #     next_code_number = latest_number + 1
+        # else:
+        #     next_code_number = 1
 
-        next_code = f'{year}{str(next_code_number).zfill(3)}'
-        data['PoNo'] = next_code  # Update the PoNo with the generated code
+        # next_code = f'{year}{str(next_code_number).zfill(3)}'
+        # data['PoNo'] = next_code  # Update the PoNo with the generated code
 
         # Serialize the data and create the PurchasePO
         serializer = OOPurchaseSerializer(data=data)
@@ -471,6 +471,7 @@ class RegisterPO(APIView):
             purchase = serializer.save(created_by=request.user)  # This will also save the associated purchase_po_details
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         else:
+            print(serializer.errors)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     def get(self, request):
@@ -2633,3 +2634,30 @@ class NewJobWorkPoInfoListAPIView(APIView):
             "count": queryset.count(),
             "data": serializer.data
         }, status=status.HTTP_200_OK)
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .utils import Create_PO_No
+class GeneratePONumber(APIView):
+
+    def get(self, request):
+        try:
+            po_no = Create_PO_No()
+            return Response(
+                {
+                    "success": True,
+                    "PoNo": po_no
+                },
+                status=status.HTTP_200_OK
+            )
+
+        except Exception as e:
+            return Response(
+                {
+                    "success": False,
+                    "error": str(e)
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

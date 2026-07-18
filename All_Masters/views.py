@@ -2444,4 +2444,38 @@ class ItemMasterFilteredAPIView(APIView):
             "data": data
         }, status=status.HTTP_200_OK)
 
-    
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .models import Operation_Master_Model
+from .serializers import Operation_Master_Serializer
+
+
+class OperationMasterAPIView(APIView):
+    def get(self, request):
+        try:
+            operations = Operation_Master_Model.objects.all().order_by("id")
+            serializer = Operation_Master_Serializer(operations, many=True)
+
+            return Response(
+                {
+                    "status": True,
+                    "message": "Operation Master data fetched successfully.",
+                    "count": operations.count(),
+                    "data": serializer.data,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        except Exception as e:
+            return Response(
+                {
+                    "status": False,
+                    "message": str(e),
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )

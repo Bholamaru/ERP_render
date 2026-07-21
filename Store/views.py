@@ -4140,6 +4140,26 @@ class GeneralDetailsInwardAPIView(generics.ListAPIView):
     queryset = GeneralDetails.objects.filter(Type="57F4GRN").order_by("-id")
     serializer_class = GeneralDetailsSerializer
 
+# class GeneralDetailsPurchaseGrnAPIView(generics.ListAPIView):
+#     queryset = GeneralDetails.objects.filter(Type="PurchaseGRN").order_by("-id")
+#     serializer_class = GeneralDetailsSerializer
+
+from rest_framework import generics
+
 class GeneralDetailsPurchaseGrnAPIView(generics.ListAPIView):
-    queryset = GeneralDetails.objects.filter(Type="PurchaseGRN").order_by("-id")
     serializer_class = GeneralDetailsSerializer
+
+    def get_queryset(self):
+        # All Gate Entry Numbers already used in GRN
+        used_gate_entries = GrnGenralDetail.objects.exclude(
+            GateEntryNo__isnull=True
+        ).exclude(
+            GateEntryNo=""
+        ).values_list("GateEntryNo", flat=True)
+
+        # Return only those GeneralDetails whose GE_No is not used
+        return GeneralDetails.objects.filter(
+            Type="PurchaseGRN"
+        ).exclude(
+            GE_No__in=used_gate_entries
+        ).order_by("-id")

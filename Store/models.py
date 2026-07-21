@@ -19,7 +19,7 @@ class GeneralDetails(models.Model):
     InVoiceNo = models.CharField(max_length=255, blank=True, null=True)
     Invoicedate = models.DateField()
     EWayBillNo = models.CharField(max_length=255, blank=True, null=True)
-    EWayBillDate = models.DateField()
+    EWayBillDate = models.DateField(blank=True,null=True)
     ContactPerson = models.CharField(max_length=255, blank=True, null=True)
     VehicleNo = models.CharField(max_length=255, blank=True, null=True)
     LrNo = models.CharField(max_length=255, blank=True, null=True)

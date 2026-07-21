@@ -81,4 +81,8 @@ urlpatterns = router.urls + [
     path("purchase-po/", PurchasePOListAPIView.as_view()),
     path("newjobwork", NewJobWorkPoInfoListAPIView.as_view()),
     path("generate-po-no/", GeneratePONumber.as_view(), name="generate-po-no"),
+
+
+    # item
+    path("Purchase/grn/item",PurchasePOItemsAPIView.as_view(),name='purchasePo-item-go-to-purchasegrn-item'),
 ]

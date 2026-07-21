@@ -1614,6 +1614,9 @@ class NewJobWorkPoInfoViewSet(viewsets.ModelViewSet):
 
 def generate_po_pdf(request, pk):
     po = get_object_or_404(NewJobWorkPoInfo, pk=pk)
+    
+    supllier = Item2.objects.filter(Name__iexact=po.Supplier.strip()).first()
+    
     item_details = list(po.Item_Detail_Enter.all())
     gst_details = list(po.Gst_Details.all())
     schedule_lines = po.Schedule_Line.all()
@@ -1633,6 +1636,7 @@ def generate_po_pdf(request, pk):
 
     html = template.render({
         'po': po,
+        'item':supllier,
         'item_details': item_details,
         'gst_details': gst_details,
         'schedule_lines': schedule_lines,
@@ -2661,3 +2665,24 @@ class GeneratePONumber(APIView):
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+
+
+
+
+
+
+
+# item of PurchasePO 
+from rest_framework import generics
+from .models import ItemDetail
+from .serializers import Item_Detail_EnterSerializer
+
+
+class PurchasePOItemsAPIView(generics.ListAPIView):
+    serializer_class = Item_Detail_EnterSerializer
+
+    def get_queryset(self):
+        return ItemDetail.objects.filter(
+            ItemDetail_orders__isnull=False
+        ).distinct()

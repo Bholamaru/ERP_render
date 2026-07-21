@@ -451,6 +451,32 @@ class PurchasePO(models.Model):
     def __str__(self):
         return f'{self.field} - {self.PoNo}'
 
+    def delete(self, *args, **kwargs):
+        # Pehle related objects ko collect karein
+        item_details = list(self.Item_Detail_Enter.all())
+        gst_details = list(self.Gst_Details.all())
+        other_details = list(self.Item_Details_Other.all())
+        schedule_lines = list(self.Schedule_Line.all())
+        ship_to_adds = list(self.Ship_To_Add.all())
+
+        # PurchasePO delete
+        super().delete(*args, **kwargs)
+
+        # Related records delete
+        for item in item_details:
+            item.delete()
+
+        for gst in gst_details:
+            gst.delete()
+
+        for item in other_details:
+            item.delete()
+
+        for schedule in schedule_lines:
+            schedule.delete()
+
+        for ship_to in ship_to_adds:
+            ship_to.delete()
 
 
 class Item(models.Model):

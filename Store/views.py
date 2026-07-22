@@ -626,7 +626,7 @@ class ItemSearchAPIView(APIView):
         )
 
         for item in items:
-            matching_pos = PurchasePO.objects.filter(CodeNo=item.number)
+            matching_pos = PurchasePO.objects.filter(CodeNo=item.number, Approved_Status="Approved",)
             for po in matching_pos:
                 results.append({
                     "source": "purchase",

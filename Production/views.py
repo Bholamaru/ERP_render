@@ -1032,51 +1032,68 @@ def safe_float(value):
         return float(value)
     except:
         return 0
+
+""" This is old api """
+# from collections import defaultdict
+# from Store.models import *
+# from collections import defaultdict
+
 # class ProductionGroupedByOperation(APIView):
 #     def get(self, request):
 #         item = request.query_params.get("item")
 #         operation = request.query_params.get("operation")
 #         prod_no = request.query_params.get("prod_no")
+
+#         result = defaultdict(lambda: defaultdict(float))
+
+#         # ================= PRODUCTION =================
 #         entries = ProductionEntry.objects.all()
 
 #         if item:
 #             entries = entries.filter(item=item)
 
 #         if operation:
-#              entries = entries.filter(operation=operation)
+#             entries = entries.filter(operation=operation)
 
 #         if prod_no:
-#              entries = entries.filter(Prod_no=prod_no)
-
-#         result = {}
+#             entries = entries.filter(Prod_no=prod_no)
 
 #         for e in entries:
-#             opno = e.operation
-
-#             # extract only first part before '|'
-#             lot = (e.lot_no or "").split("|")[0]
-
-#             qty = safe_float(e.prod_qty or 0)
-
-#             if opno not in result:
-#                 result[opno] = defaultdict(float)
+#             opno = (e.operation or "N/A").strip()
+#             lot = (e.lot_no or "N/A").split("|")[0]
+#             qty = safe_float(e.prod_qty)
 
 #             result[opno][lot] += qty
 
-#         # Convert to final JSON format
+#         # ================= GRN ADD =================
+#         grn_queryset = JobworkInwardChallanTable.objects.all()
 
-#         final_output = {
-#             op: [{"lot_no": lot, "prod_qty": qty}]
-#             for op, lots in result.items()
-#             for lot, qty in lots.items()
-#         }
+#         if item:
+#             grn_queryset = grn_queryset.filter(ItemCode__endswith=item)
 
-#         return Response(result, status=status.HTTP_200_OK)
+#         for row in grn_queryset:
+#             fg_part = row.FGPartCode or "N/A"
+#             heat_no = row.HeatNo or "N/A"
+#             grn_qty = safe_float(row.GRNQty)
 
+#             # Convert "10 | PFFGFG1001 | DESC" → "10|PFFGFG1001"
+#             parts = [p.strip() for p in fg_part.split("|")]
 
+#             if len(parts) >= 2:
+#                 op_key = f"{parts[0]}|{parts[1]}"
+#             else:
+#                 op_key = fg_part.strip()
+
+#             result[op_key][heat_no] += grn_qty
+
+#         # ✅ RETURN SAME FORMAT YOU WANT
+#         return Response(result)
+    
+
+"""This is new api changes only production data get by op no wise"""
 from collections import defaultdict
-from Store.models import *
-from collections import defaultdict
+from rest_framework.views import APIView
+from rest_framework.response import Response
 
 class ProductionGroupedByOperation(APIView):
     def get(self, request):
@@ -1105,30 +1122,8 @@ class ProductionGroupedByOperation(APIView):
 
             result[opno][lot] += qty
 
-        # ================= GRN ADD =================
-        grn_queryset = JobworkInwardChallanTable.objects.all()
-
-        if item:
-            grn_queryset = grn_queryset.filter(ItemCode__endswith=item)
-
-        for row in grn_queryset:
-            fg_part = row.FGPartCode or "N/A"
-            heat_no = row.HeatNo or "N/A"
-            grn_qty = safe_float(row.GRNQty)
-
-            # Convert "10 | PFFGFG1001 | DESC" → "10|PFFGFG1001"
-            parts = [p.strip() for p in fg_part.split("|")]
-
-            if len(parts) >= 2:
-                op_key = f"{parts[0]}|{parts[1]}"
-            else:
-                op_key = fg_part.strip()
-
-            result[op_key][heat_no] += grn_qty
-
-        # ✅ RETURN SAME FORMAT YOU WANT
+        # Response format remains exactly the same
         return Response(result)
-    
 
 
 from django.http import JsonResponse
@@ -1198,3 +1193,36 @@ def production_entry_datewise(request):
 
 
 
+from collections import defaultdict
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+class ProductionOperation(APIView):
+    def get(self, request):
+        item = request.query_params.get("item")
+        operation = request.query_params.get("operation")
+        prod_no = request.query_params.get("prod_no")
+
+        result = defaultdict(lambda: defaultdict(float))
+
+        # ================= PRODUCTION =================
+        entries = ProductionEntry.objects.all()
+
+        if item:
+            entries = entries.filter(item=item)
+
+        if operation:
+            entries = entries.filter(operation=operation)
+
+        if prod_no:
+            entries = entries.filter(Prod_no=prod_no)
+
+        for e in entries:
+            opno = (e.operation or "N/A").strip()
+            lot = (e.lot_no or "N/A").split("|")[0]
+            qty = safe_float(e.prod_qty)
+
+            result[opno][lot] += qty
+
+        # Response format remains exactly the same
+        return Response(result)

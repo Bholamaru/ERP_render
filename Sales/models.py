@@ -45,13 +45,13 @@ class ChallanCounter(models.Model):
 
 class onwardchallan(models.Model):
     challan_no        = models.CharField(max_length=300, unique=True, blank=True, null=True)
-    challan_date      = models.DateField()
-    challan_time      = models.TimeField()
+    challan_date      = models.DateField(blank=True,null=True)
+    challan_time      = models.TimeField(blank=True,null=True)
     DC_no             = models.CharField(max_length=300, blank=True)
     Transport_name    = models.CharField(max_length=100, blank=True)
     vehical_no        = models.CharField(max_length=300, blank=True)
     Estimated_value   = models.CharField(max_length=300, blank=True)
-    DC_date           = models.DateField()
+    DC_date           = models.DateField(blank=True,null=True)
     EWay_bill_no      = models.CharField(max_length=300, blank=True)
     eway_bill_date    = models.DateField(null=True, blank=True)
     REV_CHARGES_CHOICES = [
@@ -76,13 +76,13 @@ class OnwardChallanItem(models.Model):
     description = models.CharField(max_length=3000, blank=True)
     store       = models.CharField(max_length=100)
     stock  = models.CharField(max_length=100,blank=True,null=True)
-    suppRefNo   = models.CharField(max_length=300)
+    suppRefNo   = models.CharField(max_length=300,blank=True,null=True)
     qtyNo       = models.DecimalField(max_digits=12, decimal_places=2)
     qtyKg       = models.DecimalField(max_digits=12, decimal_places=2)
     process     = models.CharField(max_length=100, blank=True)
     pkg         = models.CharField(max_length=300, blank=True)
-    wRate       = models.DecimalField(max_digits=12, decimal_places=2)
-    wValue      = models.DecimalField(max_digits=12, decimal_places=2)
+    wRate       = models.DecimalField(max_digits=12, decimal_places=2,blank=True)
+    wValue      = models.DecimalField(max_digits=12, decimal_places=2,blank=True)
 
     def __str__(self):
         return f"{self.challan} → {self.item_code}"

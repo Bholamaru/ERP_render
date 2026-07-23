@@ -4163,3 +4163,35 @@ class GeneralDetailsPurchaseGrnAPIView(generics.ListAPIView):
         ).exclude(
             GE_No__in=used_gate_entries
         ).order_by("-id")
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+class PendingGeneralDetailsAPIView(APIView):
+
+    def get(self, request):
+
+        # InwardChallan2 me already completed Gate Entry numbers
+        completed_gate_entries = InwardChallan2.objects.filter(
+            GateEntryNo__isnull=False
+        ).exclude(
+            GateEntryNo=""
+        ).values_list(
+            "GateEntryNo",
+            flat=True
+        )
+
+        # Sirf woh GeneralDetails jinka InwardChallan abhi complete nahi hua
+        queryset = GeneralDetails.objects.filter(Type="57F4GRN").exclude(
+            GE_No__in=completed_gate_entries
+        )
+
+        serializer = GeneralDetailsSerializer(queryset, many=True)
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )

@@ -56,7 +56,7 @@
 </head>
 <body>
     <h1> AYUSH ENTRPRISES</h1>
-    <h3>Routing For {{ item.Part_Code }} | {{ item.Name_Description }} (F)</h3>
+    <h3>Routing For {{ item.part_no}}  | {{ item.Part_Code }} | {{ item.Name_Description }} (F)</h3>
 
     <table>
         <thead>
@@ -67,7 +67,7 @@
                 <th>OP Name</th>
                 <th>Part Code</th>
                 <th>Part Type</th>
-                <th>Bom </th>
+                <th>Bom Part Code </th>
                 <th>Bom Qty</th>
 
                 <th>Bom Part Desc</th>
@@ -88,7 +88,7 @@
             {% for bom in bom_list %}
             <tr>
                 <td>{{ forloop.counter }}</td>
-                <td>{{ item.Part_Code }}</td>
+                <td>{{ item.part_no }}</td>
                 <td>{{ bom.OPNo }}</td>
                 <td>{{ bom.Operation }}</td>
                 <td>{{ bom.PartCode }}</td>

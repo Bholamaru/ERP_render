@@ -106,4 +106,6 @@ urlpatterns = [
     path("gate-entrydata/inward/",GeneralDetailsInwardAPIView.as_view(),name="GateEntrydata-for-inwardchallan"),
     path("gate-entry/purchaseGrn/",GeneralDetailsPurchaseGrnAPIView.as_view(),name='GateEntry-for-purchaseGrn'),
 
+    path("gate-entry/57f4/", PendingGeneralDetailsAPIView.as_view(),name="Gate-entry-57f4"),
+
 ]

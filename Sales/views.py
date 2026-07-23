@@ -1202,14 +1202,53 @@ class NewSalesOrderListAPIView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 
+# from Store.models import GeneralDetails
+# from Store.serializers import GeneralDetailsSerializer
+# class SalesReturnListAPIView(APIView):
+#     def get(self, request):
+#         queryset = GeneralDetails.objects.filter(Type="Sales Return")
+#         serializer = GeneralDetailsSerializer(queryset, many=True)
+#         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
 from Store.models import GeneralDetails
 from Store.serializers import GeneralDetailsSerializer
+from .models import Newgstsalesreturn
+
 class SalesReturnListAPIView(APIView):
+
     def get(self, request):
-        queryset = GeneralDetails.objects.filter(Type="Sales Return")
-        serializer = GeneralDetailsSerializer(queryset, many=True)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-    
+
+        # GST Sales Return me already used Gate Entry Numbers
+        used_gate_entries = Newgstsalesreturn.objects.filter(
+            gate_entry_no__isnull=False
+        ).exclude(
+            gate_entry_no=""
+        ).values_list(
+            "gate_entry_no",
+            flat=True
+        )
+
+        # Sirf Sales Return wale GeneralDetails
+        # jinka Gate Entry GST Sales Return me nahi hai
+        queryset = GeneralDetails.objects.filter(
+            Type="Sales Return"
+        ).exclude(
+            GE_No__in=used_gate_entries
+        )
+
+        serializer = GeneralDetailsSerializer(
+            queryset,
+            many=True
+        )
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )
+
+
+
 from .utils import create_so_no
 class GenerateSalesOrderNumber(APIView):
     def get(self, request):

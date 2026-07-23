@@ -2479,3 +2479,65 @@ class OperationMasterAPIView(APIView):
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+
+
+
+
+# production Entry rm item api agenest BOM
+
+from django.db.models import Q
+from rest_framework import generics, filters
+
+from All_Masters.models import ItemTable, BOMItem
+from All_Masters.serializers import RMItemTableSerializer
+
+
+class FGItemRMSearchView(APIView):
+
+    def get(self, request):
+
+        search = request.query_params.get("part_code")
+
+        if not search:
+            return Response(
+                {
+                    "error": "search parameter is required"
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # FG item find
+        fg_item = ItemTable.objects.filter(
+            Q(part_no__icontains=search) |
+            Q(Part_Code__icontains=search) |
+            Q(Name_Description__icontains=search),
+            main_group__iexact="FG"
+        ).first()
+
+        if not fg_item:
+            return Response([], status=status.HTTP_200_OK)
+
+        # FG ke BOM me RM items
+        rm_part_numbers = BOMItem.objects.filter(
+            item_id=fg_item.id,
+            BOMPartType__iexact="RM"
+        ).values_list(
+            "BomPartCode",
+            flat=True
+        ).distinct()
+
+        # RM ItemTable records
+        rm_items = ItemTable.objects.filter(
+            part_no__in=list(rm_part_numbers)
+        )
+
+        serializer = RMItemTableSerializer(
+            rm_items,
+            many=True
+        )
+
+        return Response(
+            serializer.data,
+            status=status.HTTP_200_OK
+        )

@@ -1001,3 +1001,19 @@ class BOMItemFlatSerializer(serializers.ModelSerializer):
             'part_code',
             'machine_type'
         ]
+
+
+
+# production Entry
+from rest_framework import serializers
+from .models import ItemTable
+
+
+class RMItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ItemTable
+        fields = [
+            "part_no",
+            "Part_Code",
+            "Name_Description",
+        ]

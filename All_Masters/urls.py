@@ -192,4 +192,10 @@ urlpatterns = [
         OperationMasterAPIView.as_view(),
         name="operation-master",
     ),
+
+    path(
+    "FG-items/",
+    FGItemRMSearchView.as_view(),
+    name="fg-items-rm"
+    )
 ]

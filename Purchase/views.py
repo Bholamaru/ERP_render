@@ -636,12 +636,13 @@ class PurchasePOView(APIView):
             )
 
         data = request.data.copy()
-          # 👇 Yahan print lagao
-        # Handle Approved_Status from frontend 
-        status_mapping = { "pending": "Pending", "approved": "Approved", "rejected": "Rejected", }
-        if "Approved_Status" in data and data["Approved_Status"]:
-            status = str(data["Approved_Status"]).strip().lower()
-            data["Approved_Status"] = status_mapping.get(status, data["Approved_Status"])
+        #   # 👇 Yahan print lagao
+        # # Handle Approved_Status from frontend 
+        # status_mapping = { "pending": "Pending", "approved": "Approved", "rejected": "Rejected", }
+        # if "Approved_Status" in data and data["Approved_Status"]:
+        #     status = str(data["Approved_Status"]).strip().lower()
+        #     data["Approved_Status"] = status_mapping.get(status, data["Approved_Status"])
+        data["Approved_Status"] = "Pending"
 
         item_detail_data = data.pop("Item_Detail_Enter", [])
         gst_detail_data = data.pop("Gst_Details", [])

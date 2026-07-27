@@ -1846,145 +1846,6 @@ from .models import GrnGenralDetail, NewGrnList, GrnGst, GrnGstTDC
 
 
 
-# from django.db.models import Sum
-# from collections import defaultdict
-# from rest_framework.decorators import api_view
-# from rest_framework.response import Response
-# from rest_framework import status
-# from django.shortcuts import get_object_or_404
-
-# @api_view(['GET'])
-# def get_grn_data(request, grn_id=None):
-#     try:
-#         # Fetch GRN items and GST data
-#         if grn_id:
-#             grn_detail = get_object_or_404(GrnGenralDetail, id=grn_id)
-#             grn_items = NewGrnList.objects.filter(New_MRN_Detail=grn_detail)
-#             grn_gst = GrnGst.objects.filter(New_MRN_Detail=grn_detail)
-#         else:
-#             grn_items = NewGrnList.objects.all()
-#             grn_gst = GrnGst.objects.all()
-
-#         # Initialize grouped data
-#         grouped_data = defaultdict(lambda: {
-#             "sr_no": None,
-#             "item_code": "",
-#             "description": "",
-#             "size": "",
-#             "group_name": "",
-#             "unit_code": "",
-#             "item_type": "",
-#             "po_rate_qty": "",
-#             "rate": "",
-#             "qc_stock": "",
-#             "f4_stock": "",
-#             "stock": 0,
-#             "shop_floor": '',
-#             "amount": 0,
-#             "po_no": "",
-#             "date": "",
-#             "mfg_date": "",
-#             "hsn": "",
-#             "po_rate": "",
-#             "discount_rate": "",
-#             "cgst": "",
-#             "sgst": "",
-#             "igst": "",
-#             "variants": []
-#         })
-
-#         for index, item in enumerate(grn_items, 1):
-#             gst_data = grn_gst.filter(ItemCode=item.ItemNoCode).first() if grn_gst else None
-#             item_master = ItemTable.objects.filter(Part_Code=item.ItemNoCode).first()
-
-#             # Calculate amount
-#             try:
-#                 rate = float(item.Rate) if item.Rate else 0
-#                 qty = float(item.GrnQty) if item.GrnQty else 0
-#                 amount = rate * qty
-#             except (ValueError, TypeError):
-#                 amount = 0
-
-#             # QC stock or normal stock
-#             qc_stock_value, stock_value = "", 0
-#             if item_master and item_master.QC_Application and item_master.QC_Application.lower() == "yes":
-#                 qc_stock_value = item.GrnQty or ""
-#             else:
-#                 stock_value = float(item.GrnQty or 0)
-
-#             # Shop floor value from MaterialChallanTable
-#             shop_floor_value = ""
-#             material_challan = MaterialChallan.objects.filter(Item=item.ItemNoCode).first()
-#             if material_challan:
-#                 challan_table = MaterialChallanTable.objects.filter(MaterialChallanDetail=material_challan).first()
-#                 if challan_table:
-#                     shop_floor_value = challan_table.Qty or ""
-
-#             # Get group for current item
-#             group = grouped_data[item.ItemNoCode]
-
-#             # Initialize group if first occurrence
-#             if not group["sr_no"]:
-#                 group.update({
-#                     "sr_no": index,
-#                     "item_code": item.ItemNoCode or '',
-#                     "description": item.Description or '',
-#                     "unit_code": item.UnitCode or '',
-#                     "po_rate_qty": item.PoQty or '',
-#                     "rate": item.Rate or '',
-#                     "qc_stock": qc_stock_value,
-#                     "f4_stock": "",
-#                     "stock": 0,
-#                     "shop_floor": shop_floor_value,
-#                     "amount": amount,
-#                     "po_no": item.PoNo or '',
-#                     "date": item.Date or '',
-#                     "mfg_date": item.MfgDate or '',
-#                     "hsn": gst_data.HSN if gst_data else '',
-#                     "po_rate": gst_data.PoRate if gst_data else '',
-#                     "discount_rate": gst_data.DiscRate if gst_data else '',
-#                     "cgst": gst_data.CGST if gst_data else '',
-#                     "sgst": gst_data.SGST if gst_data else '',
-#                     "igst": gst_data.IGST if gst_data else '',
-#                 })
-
-#             # Update total stock
-#             group["stock"] += stock_value
-
-#             # ✅ Calculate f4_stock (sum of all onward challan quantities)
-#             onward_total = OnwardChallanItem.objects.filter(
-#                 item_code__icontains=item.ItemNoCode
-#             ).aggregate(total_qty=Sum('qtyNo'))['total_qty'] or 0
-
-#             group["f4_stock"] = format(float(onward_total or group["stock"]), '.2f')
-
-#             # Append variant details
-#             group["variants"].append({
-#                 "heat_no": item.HeatNo or '',
-#                 "stock": str(stock_value),
-#                 "grn_qty": item.GrnQty or '',
-#                 "challan_qty": item.ChalQty or '',
-#                 "short_excess_qty": item.ShortExcessQty or '',
-#             })
-
-#         response_data = list(grouped_data.values())
-
-#         return Response({
-#             "success": True,
-#             "message": "Data fetched successfully",
-#             "data": response_data,
-#             "total_records": len(response_data)
-#         }, status=status.HTTP_200_OK)
-
-#     except Exception as e:
-#         return Response({
-#             "success": False,
-#             "message": f"Error fetching data: {str(e)}",
-#             "data": []
-#         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-
 
 from collections import defaultdict
 from django.db.models import Sum
@@ -2001,6 +1862,9 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
 import traceback
+
+
+
 
 @api_view(['GET'])
 def get_grn_data(request, grn_id=None):
@@ -2180,78 +2044,6 @@ def get_grn_data(request, grn_id=None):
 
 
 
-
-
-
-# @api_view(['GET'])
-# def get_item_variants(request):
-#     try:
-#         item_code = request.query_params.get("item_code")
-
-#         if not item_code:
-#             return Response({
-#                 "success": False,
-#                 "message": "query param is required",
-#                 "data": []
-#             }, status=status.HTTP_400_BAD_REQUEST)
-
-#         # Example: "RMRM1001 - 123456 - 18.05 Dai E1MA"
-#         try:
-#             parts = [p.strip() for p in item_code.split("-")]
-
-#             item_code = parts[0]      #  RMRM1001
-#             # heat_no = parts[1]      #  ignore heat filter
-#             description = parts[2]    #  18.05 Dai E1MA
-#         except Exception:
-#             return Response({
-#                 "success": False,
-#                 "message": "Invalid query format",
-#                 "data": []
-#             }, status=status.HTTP_400_BAD_REQUEST)
-
-#         # filter only by item_code + description (ignore heat_no)
-#         grn_items = NewGrnList.objects.filter(
-#             ItemNoCode=item_code,
-#             Description=description
-#         )
-
-#         if not grn_items.exists():
-#             return Response({
-#                 "success": True,
-#                 "message": "No items found with given filters",
-#                 "data": []
-#             }, status=status.HTTP_200_OK)
-
-#         response_data = []
-#         for item in grn_items:
-#             qc_stock, stock = "", ""
-
-#             #  check QC flag
-#             item_master = ItemTable.objects.filter(Part_Code=item.ItemNoCode).first()
-#             if item_master and item_master.QC_Application and item_master.QC_Application.lower() == "yes":
-#                 qc_stock = item.GrnQty or ""
-#             else:
-#                 stock = item.GrnQty or ""
-
-#             response_data.append({
-#                 "heat_no": item.HeatNo or "",  
-#                 "stock": stock,
-#                 "qc_stock": qc_stock,
-#             })
-
-#         return Response({
-#             "success": True,
-#             "message": "Variants fetched successfully",
-#             "data": response_data,
-#             "total_records": len(response_data)
-#         }, status=status.HTTP_200_OK)
-
-#     except Exception as e:
-#         return Response({
-#             "success": False,
-#             "message": f"Error fetching variants: {str(e)}",
-#             "data": []
-#         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 @api_view(['GET'])
@@ -4195,3 +3987,150 @@ class PendingGeneralDetailsAPIView(APIView):
             serializer.data,
             status=status.HTTP_200_OK
         )
+
+
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from rest_framework import status
+from django.db.models import Q
+
+
+@api_view(['GET'])
+def get_missing_rm_items(request):
+
+    try:
+
+        search_query = request.GET.get('q', '').strip()
+
+
+        # ============================================================
+        # GET ALL ITEM CODES ALREADY AVAILABLE IN GRN
+        # ============================================================
+
+        grn_item_codes = NewGrnList.objects.filter(
+            ItemNoCode__isnull=False
+        ).exclude(
+            ItemNoCode=""
+        ).values_list(
+            "ItemNoCode",
+            flat=True
+        )
+
+
+        # ============================================================
+        # GET ONLY RM ITEMS FROM ITEM TABLE
+        # AND EXCLUDE ITEMS ALREADY IN GRN
+        # ============================================================
+
+        rm_items = ItemTable.objects.filter(
+
+            main_group__iexact="RM"
+
+        ).exclude(
+
+            part_no__in=grn_item_codes
+
+        )
+
+
+        # ============================================================
+        # SEARCH
+        # ============================================================
+
+        if search_query:
+
+            rm_items = rm_items.filter(
+
+                Q(part_no__icontains=search_query) |
+
+                Q(Name_Description__icontains=search_query) |
+
+                Q(Unit_Code__icontains=search_query)
+
+            )
+
+
+        # ============================================================
+        # RESPONSE
+        # ============================================================
+
+        data = []
+
+
+        for item in rm_items:
+
+            data.append({
+
+                "item_code": item.part_no or "",
+
+                "description": item.Name_Description or "",
+
+                "unit_code": item.Unit_Code or "",
+
+                "group_name": item.main_group or "",
+
+                "item_group": item.item_group or "",
+
+                "rate": item.Rate or "",
+
+                "hsn": item.HSN_SAC_Code or "",
+
+                "stock": 0,
+
+                "qc_stock": "",
+
+                "f4_stock": "0.00",
+
+                "shop_floor": 0,
+
+                "amount": 0,
+
+                "po_no": "",
+
+                "date": "",
+
+                "mfg_date": "",
+
+                "po_rate_qty": "",
+
+                "po_rate": "",
+
+                "discount_rate": "",
+
+                "cgst": "",
+
+                "sgst": "",
+
+                "igst": "",
+
+                "variants": []
+
+            })
+
+
+        return Response({
+
+            "success": True,
+
+            "message": "Missing RM items fetched successfully",
+
+            "data": data,
+
+            "total_records": len(data)
+
+        }, status=status.HTTP_200_OK)
+
+
+    except Exception as e:
+
+        return Response({
+
+            "success": False,
+
+            "message": f"Error fetching RM items: {str(e)}",
+
+            "data": []
+
+        }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+

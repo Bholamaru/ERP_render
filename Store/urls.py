@@ -107,5 +107,6 @@ urlpatterns = [
     path("gate-entry/purchaseGrn/",GeneralDetailsPurchaseGrnAPIView.as_view(),name='GateEntry-for-purchaseGrn'),
 
     path("gate-entry/57f4/", PendingGeneralDetailsAPIView.as_view(),name="Gate-entry-57f4"),
+    path("get-missing-rm/", views.get_missing_rm_items,name="rm-stockdata-whose-have-not-stock"),
 
 ]

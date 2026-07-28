@@ -2493,6 +2493,74 @@ from All_Masters.models import ItemTable, BOMItem
 from All_Masters.serializers import RMItemTableSerializer
 
 
+# class FGItemRMSearchView(APIView):
+
+#     def get(self, request):
+
+#         search = request.query_params.get("part_code")
+
+#         if not search:
+#             return Response(
+#                 {
+#                     "error": "search parameter is required"
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         # FG item find
+#         fg_item = ItemTable.objects.filter(
+#             Q(part_no__icontains=search) |
+#             Q(Part_Code__icontains=search) |
+#             Q(Name_Description__icontains=search),
+#             main_group__iexact="FG"
+#         ).first()
+
+#         if not fg_item:
+#             return Response([], status=status.HTTP_200_OK)
+
+#         # FG ke BOM me RM items
+#         rm_part_numbers = BOMItem.objects.filter(
+#             item_id=fg_item.id,
+#             BOMPartType__iexact="RM"
+#         ).values_list(
+#             "BomPartCode",
+#             flat=True
+#         ).distinct()
+
+#         # RM ItemTable records
+#         rm_items = ItemTable.objects.filter(
+#             part_no__in=list(rm_part_numbers)
+#         )
+
+#         serializer = RMItemTableSerializer(
+#             rm_items,
+#             many=True
+#         )
+
+#         return Response(
+#             serializer.data,
+#             status=status.HTTP_200_OK
+#         )
+
+
+
+from django.db.models import Q
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from All_Masters.models import ItemTable, BOMItem
+from All_Masters.serializers import RMItemTableSerializer
+
+from django.db.models import Q
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from All_Masters.models import ItemTable, BOMItem
+from All_Masters.serializers import RMItemTableSerializer
+
+
 class FGItemRMSearchView(APIView):
 
     def get(self, request):
@@ -2500,6 +2568,7 @@ class FGItemRMSearchView(APIView):
         search = request.query_params.get("part_code")
 
         if not search:
+
             return Response(
                 {
                     "error": "search parameter is required"
@@ -2507,37 +2576,95 @@ class FGItemRMSearchView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # FG item find
+
+        # ============================================================
+        # FIND ITEM
+        # Search by:
+        # 1. part_no
+        # 2. Part_Code
+        # 3. Name_Description
+        # ============================================================
+
         fg_item = ItemTable.objects.filter(
-            Q(part_no__icontains=search) |
-            Q(Part_Code__icontains=search) |
-            Q(Name_Description__icontains=search),
-            main_group__iexact="FG"
+
+            Q(part_no__iexact=search) |
+
+            Q(Part_Code__iexact=search) |
+
+            Q(Name_Description__iexact=search)
+
         ).first()
 
-        if not fg_item:
-            return Response([], status=status.HTTP_200_OK)
 
-        # FG ke BOM me RM items
+        if not fg_item:
+
+            return Response(
+
+                [],
+
+                status=status.HTTP_200_OK
+
+            )
+
         rm_part_numbers = BOMItem.objects.filter(
+
             item_id=fg_item.id,
+
             BOMPartType__iexact="RM"
+
         ).values_list(
+
             "BomPartCode",
+
             flat=True
+
         ).distinct()
 
-        # RM ItemTable records
+
+        # Remove empty values
+
+        rm_part_numbers = [
+
+            value.strip()
+
+            for value in rm_part_numbers
+
+            if value
+
+        ]
+
+
+        if not rm_part_numbers:
+
+            return Response(
+
+                [],
+
+                status=status.HTTP_200_OK
+
+            )
+
         rm_items = ItemTable.objects.filter(
-            part_no__in=list(rm_part_numbers)
+
+            Q(part_no__in=rm_part_numbers) |
+
+            Q(Part_Code__in=rm_part_numbers)
+
         )
 
         serializer = RMItemTableSerializer(
+
             rm_items,
+
             many=True
+
         )
 
+
         return Response(
+
             serializer.data,
+
             status=status.HTTP_200_OK
+
         )

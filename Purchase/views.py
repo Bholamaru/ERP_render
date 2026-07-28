@@ -438,6 +438,8 @@ class RegisterPO(APIView):
     authentication_classes = [JWTAuthentication]
     permission_classes = [IsAuthenticated]
     def post(self, request, *args, **kwargs):
+        print(request.data)
+
         data = request.data
 
         # field = data.get('field')

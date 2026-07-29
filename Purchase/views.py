@@ -2689,3 +2689,55 @@ class PurchasePOItemsAPIView(generics.ListAPIView):
         return ItemDetail.objects.filter(
             ItemDetail_orders__isnull=False
         ).distinct()
+
+
+from django.utils import timezone
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+class JobWorkPOApproval(APIView):
+
+    def post(self, request, pk):
+        print("Authorization Header:", request.headers.get("Authorization"))
+        print("User:", request.user)
+        print("Authenticated:", request.user.is_authenticated)
+
+        action = request.data.get("action")  # approve / reject
+        reason = request.data.get("reason", "")
+
+        try:
+            po = NewJobWorkPoInfo.objects.get(id=pk)
+        except NewJobWorkPoInfo.DoesNotExist:
+            return Response({"error": "PO not found"}, status=404)
+
+        if action == "approve":
+            po.status = "Approved"
+            po.approved_by = request.user
+            po.approved_at = timezone.now()
+
+        elif action == "reject":
+            po.status = "Rejected"
+            po.rejection_reason = reason
+            po.approved_by = request.user
+            po.approved_at = timezone.now()
+
+        else:
+            return Response({"error": "Invalid action"}, status=400)
+
+        po.save()
+
+        return Response({
+            "message": f"PO {po.status} successfully."
+        })
+
+
+
+class PendingJobWorkPOList(APIView):
+
+    def get(self, request):
+        pending_pos = NewJobWorkPoInfo.objects.filter(status="Pending").order_by("-id")
+
+        serializer = NewJobWorkPoInfoSerializer(pending_pos, many=True)
+
+        return Response(serializer.data, status=status.HTTP_200_OK)

@@ -85,4 +85,14 @@ urlpatterns = router.urls + [
 
     # item
     path("Purchase/grn/item",PurchasePOItemsAPIView.as_view(),name='purchasePo-item-go-to-purchasegrn-item'),
+
+    path(
+    "jobwork-po/approval/<int:pk>/",
+    JobWorkPOApproval.as_view(),
+    ),
+    path(
+        "jobwork-po/pending/",
+        PendingJobWorkPOList.as_view(),
+        name="pending-jobwork-po"
+    ),
 ]

@@ -606,6 +606,11 @@ class NewJobWorkShipToAdd(models.Model):
     CRName = models.CharField(max_length=100, blank=True, null=True)
 
 class NewJobWorkPoInfo(models.Model):
+    STATUS_CHOICES = [
+        ('Pending', 'Pending'),
+        ('Approved', 'Approved'),
+        ('Rejected', 'Rejected'),
+    ]
     PoType = models.CharField(max_length=100, blank=True, null=True)
     Plant = models.CharField(max_length=100, blank=True, null=True)
     Series = models.CharField(max_length=100, blank=True, null=True)
@@ -636,6 +641,22 @@ class NewJobWorkPoInfo(models.Model):
     IGST = models.CharField(max_length=100, blank=True, null=True)
     TCS = models.CharField(max_length=100, blank=True, null=True)
     GR_Total = models.CharField(max_length=100, blank=True, null=True)
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='Pending'
+    )
+    approved_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='approved_jobwork_pos'
+    )
+
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    rejection_reason = models.TextField(blank=True, null=True)
 
     Item_Detail_Enter = models.ManyToManyField(NewJobWorkItemDetails, related_name='ItemDetail_orders', blank=True)
     Gst_Details = models.ManyToManyField(NewJobWorkGstDetails, related_name='Gst_orders', blank=True)

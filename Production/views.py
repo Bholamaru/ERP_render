@@ -1095,35 +1095,102 @@ from collections import defaultdict
 from rest_framework.views import APIView
 from rest_framework.response import Response
 
+# class ProductionGroupedByOperation(APIView):
+#     def get(self, request):
+#         item = request.query_params.get("item")
+#         operation = request.query_params.get("operation")
+#         prod_no = request.query_params.get("prod_no")
+
+#         result = defaultdict(lambda: defaultdict(float))
+
+#         # ================= PRODUCTION =================
+#         entries = ProductionEntry.objects.all()
+
+#         if item:
+#             entries = entries.filter(item=item)
+
+#         if operation:
+#             entries = entries.filter(operation=operation)
+
+#         if prod_no:
+#             entries = entries.filter(Prod_no=prod_no)
+
+#         for e in entries:
+#             opno = (e.operation or "N/A").strip()
+#             lot = (e.lot_no or "N/A").split("|")[0]
+#             qty = safe_float(e.prod_qty)
+
+#             result[opno][lot] += qty
+
+#         # Response format remains exactly the same
+#         return Response(result)
+
+from collections import defaultdict
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from Production.models import ProductionEntry
+
+
+def safe_float(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 class ProductionGroupedByOperation(APIView):
     def get(self, request):
         item = request.query_params.get("item")
-        operation = request.query_params.get("operation")
+        parent_op = request.query_params.get("parent_op")
         prod_no = request.query_params.get("prod_no")
 
-        result = defaultdict(lambda: defaultdict(float))
-
-        # ================= PRODUCTION =================
         entries = ProductionEntry.objects.all()
 
+        # Search by ItemCode
         if item:
-            entries = entries.filter(item=item)
+            entries = entries.filter(ItemCode__iexact=item)
 
-        if operation:
-            entries = entries.filter(operation=operation)
+        # Search by Parent Operation (10 -> 10|BPTOTO1001)
+        if parent_op:
+            entries = entries.filter(operation__startswith=parent_op)
 
+        # Optional Production No filter
         if prod_no:
             entries = entries.filter(Prod_no=prod_no)
 
-        for e in entries:
-            opno = (e.operation or "N/A").strip()
-            lot = (e.lot_no or "N/A").split("|")[0]
-            qty = safe_float(e.prod_qty)
+        if not entries.exists():
+            return Response(
+                {
+                    "message": "No production data found.",
+                    "filters": {
+                        "item": item,
+                        "parent_op": parent_op,
+                        "prod_no": prod_no,
+                    },
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
-            result[opno][lot] += qty
+        result = defaultdict(lambda: defaultdict(float))
 
-        # Response format remains exactly the same
-        return Response(result)
+        for entry in entries:
+            operation = (entry.operation or "N/A").strip()
+
+            # Take only first part of lot number
+            lot = (entry.lot_no or "N/A").split("|")[0].strip()
+
+            qty = safe_float(entry.prod_qty)
+
+            result[operation][lot] += qty
+
+        response = {
+            operation: dict(lots)
+            for operation, lots in result.items()
+        }
+
+        return Response(response, status=status.HTTP_200_OK)
 
 
 from django.http import JsonResponse

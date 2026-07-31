@@ -3537,7 +3537,14 @@ class getbomnewjobwork(APIView):
                     ).first()
 
                 if bom_item:
-                    qtykg = bom_item.QtyKg
+                    qtykg = (
+                        BOMItem.objects.filter(
+                            item=bom_item.item,
+                            OPNo="10"
+                        )
+                        .values_list("QtyKg", flat=True)
+                        .first()
+                    )
 
             item_data = NewJobWorkItemDetailsSerializer(item).data
             item_data['BOM_QtyKg'] = qtykg

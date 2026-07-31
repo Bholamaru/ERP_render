@@ -565,6 +565,7 @@ class InwardChallanTable(models.Model):
     OutNo = models.CharField(max_length=255, blank=True, null=True)
     OutDate = models.CharField(max_length=255, blank=True, null=True)
     ItemDescription = models.CharField(max_length=255, blank=True, null=True)
+    opno=models.CharField(max_length=500,blank=True,null=True)
     OutIn = models.CharField(max_length=255, blank=True, null=True)
     Unit = models.CharField(max_length=255, blank=True, null=True)
     OutQty = models.CharField(max_length=255, blank=True, null=True)

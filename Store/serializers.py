@@ -622,7 +622,7 @@ from .models import InwardChallan2, InwardChallanTable, InwardChallanGSTDetails
 class InwardChallanTableSerializer(serializers.ModelSerializer):
     class Meta:
         model = InwardChallanTable
-        fields = ['OutNo', 'OutDate', 'ItemDescription', 'OutIn', 'Unit', 'OutQty', 'BalQty', 'ChallanQty', 'InQtyNOS', 'InQtyKg', 'JwRate','heat_no']
+        fields = ['OutNo', 'OutDate', 'ItemDescription','opno', 'OutIn', 'Unit', 'OutQty', 'BalQty', 'ChallanQty', 'InQtyNOS', 'InQtyKg', 'JwRate','heat_no']
 
 class InwardChallanGSTDetailsSerializer(serializers.ModelSerializer):
     class Meta:

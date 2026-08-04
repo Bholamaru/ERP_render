@@ -672,6 +672,8 @@ class PurchasePOView(APIView):
             manager.clear()
 
             for item in items:
+                
+                print(items)
 
                 item = item.copy()
 
@@ -775,7 +777,7 @@ from weasyprint import HTML
 from num2words import num2words
 from .models import PurchasePO
 from All_Masters.models import Item as Item2
-
+from decimal import Decimal
 def generate_item_pdf(request, pk):
     po = get_object_or_404(PurchasePO, pk=pk)
 
@@ -787,6 +789,10 @@ def generate_item_pdf(request, pk):
 
     # ✅ Calculate total GST sum instead of using po.GR_Total
     total_gst_sum = sum([gst.Total for gst in gst_details if gst.Total is not None])
+    total_ass_value = sum(
+    (gst.AssValue or Decimal("0.00") for gst in gst_details),
+    Decimal("0.00")
+        )
 
     # ✅ Convert GST sum to words
     integer_part = int(total_gst_sum)
@@ -805,6 +811,7 @@ def generate_item_pdf(request, pk):
         'ship_to_addresses': po.Ship_To_Add.all(),
         'gr_total_in_words': gr_total_in_words,
         'total_gst_sum': total_gst_sum,  # ✅ new context variable
+         'total_ass_value': total_ass_value,
     }
 
     html_content = template.render(context)

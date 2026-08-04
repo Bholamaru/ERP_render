@@ -1293,3 +1293,159 @@ class ProductionOperation(APIView):
 
         # Response format remains exactly the same
         return Response(result)
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+import re
+from collections import defaultdict
+from django.db.models import Q
+
+from All_Masters.models import ItemTable, BOMItem
+from Production.models import ProductionEntry
+from Store.models import InwardChallanTable
+
+class HeatSummaryAPIView(APIView):
+    def get(self, request):
+
+        search = request.query_params.get("part_no", "").strip()
+
+        if not search:
+            return Response(
+                {"error": "part_no is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            fg_item = (
+                ItemTable.objects
+                .prefetch_related("bom_items")
+                .get(
+                    Q(part_no__iexact=search)
+                    | Q(Part_Code__iexact=search)
+                    | Q(Name_Description__iexact=search)
+                )
+            )
+
+        except ItemTable.DoesNotExist:
+            return Response(
+                {"error": "FG Part not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        except ItemTable.MultipleObjectsReturned:
+            return Response(
+                {
+                    "error": "Multiple FG items found. Search using unique value."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        part_no = fg_item.part_no
+
+        bom_items = list(
+            BOMItem.objects.filter(item=fg_item).order_by("OPNo")
+        )
+
+        if not bom_items:
+            return Response({})
+
+        # -------------------------
+        # RM Part of OP10
+        # -------------------------
+
+        rm_part = None
+
+        for bom in bom_items:
+            if str(bom.OPNo) == "10":
+                rm_part = bom.BomPartCode
+                break
+
+        operation_summary = defaultdict(lambda: defaultdict(float))
+
+        # =====================================================
+        # Inward Challan Stock
+        # =====================================================
+
+        inwards = InwardChallanTable.objects.filter(
+            Q(ItemDescription__startswith=rm_part)
+            | Q(ItemDescription__contains=f"Part: {part_no}")
+        )
+
+        for inward in inwards:
+
+            item_desc = (inward.ItemDescription or "").strip()
+
+            operation = None
+
+            # RM Entry
+            if rm_part and item_desc.startswith(rm_part):
+
+                op = (inward.opno or "").upper().replace(" ", "")
+
+                m = re.search(r"OP:?(\d+)", op)
+
+                if m:
+                    operation = m.group(1)
+                else:
+                    operation = op.replace("OP", "").replace(":", "")
+
+            # FG Entry
+            elif f"Part: {part_no}" in item_desc:
+
+                m = re.search(r"Op:\s*OP:(\d+)", item_desc)
+
+                if m:
+                    operation = m.group(1)
+
+            if not operation:
+                continue
+
+            heat = (inward.heat_no or "").strip()
+
+            qty = safe_float(inward.ChallanQty)
+
+            operation_summary[operation][heat] += qty
+
+        # =====================================================
+        # Production Stock
+        # =====================================================
+
+        productions = ProductionEntry.objects.filter(
+            ItemCode=part_no
+        )
+
+        for prod in productions:
+
+            operation = (prod.operation or "").strip()
+
+            if "|" in operation:
+                operation = operation.split("|")[0].strip()
+
+            heat = (prod.lot_no or "").split("|")[0].strip()
+
+            qty = safe_float(prod.prod_qty)
+
+            operation_summary[operation][heat] += qty
+
+        # =====================================================
+        # Final Response
+        # =====================================================
+
+        response = {}
+
+        for bom in bom_items:
+
+            op = str(bom.OPNo)
+
+            response[op] = {}
+
+            if op in operation_summary:
+
+                for heat, qty in operation_summary[op].items():
+                    response[op][heat] = qty
+
+        return Response(response, status=status.HTTP_200_OK)

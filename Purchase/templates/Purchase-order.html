@@ -205,7 +205,7 @@
                     <th>Qty</th>
                     <th>Unit</th>
                     <th>Rate</th>
-                    <th>Disc</th>
+                    <th>Disc %</th>
                     <th>Total</th>
                 </tr>
             </thead>
@@ -218,8 +218,8 @@
                     <td>{{ gst.Qty }}</td>
                     <td>{{ item.Unit }}</td>
                     <td>{{ gst.Rate }}</td>
-                    <td>{{ item.Disc }}</td>
-                    <td>{{ gst.Total }}</td>
+                    <td>{{ item.Disc }}%</td>
+                    <td>{{ gst.AssValue }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -228,7 +228,7 @@
                 <tr>
                     <td colspan="5"></td>
                     <td colspan="2">Total (Rs)</td>
-                    <td>{{ total_gst_sum }}</td>
+                    <td>{{ total_ass_value }}</td>
                 </tr>
                 <tr>
                     <td colspan="5"></td>

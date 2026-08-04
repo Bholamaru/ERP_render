@@ -2220,7 +2220,39 @@ from rest_framework.response import Response
 from rest_framework import status
 
 
+### This is old api in this prod_qty can get through production only
+
+# def safe_float(value):
+#         try:
+#             return float(value)
+#         except:
+#             return 0
+
+# # wip = prodqty+grnqty(jobworkinwardchallan)
 # class WIPStockreport(APIView):
+    
+#     def get_grn_by_operation(self, item_code):
+#         grn_data = defaultdict(lambda: defaultdict(float))
+
+#         queryset = JobworkInwardChallanTable.objects.filter(
+#             ItemCode__icontains=item_code
+#         )
+
+#         for row in queryset:
+#             fg_part = row.FGPartCode or ""
+#             heat_no = row.HeatNo or "N/A"
+#             grn_qty = safe_float(row.GRNQty)
+
+#             # Extract OPNo
+#             parts = [p.strip() for p in fg_part.split("|")]
+#             if len(parts) >= 2:
+#                 op_no = parts[0]   # "10"
+#             else:
+#                 continue
+
+#             grn_data[op_no][heat_no] += grn_qty
+
+#         return grn_data
 
 #     def get_vendor_balance_from_stock(self, part_code):
 #         try:
@@ -2354,7 +2386,8 @@ from rest_framework import status
 #         query = request.query_params.get('q', '').strip()
 #         if not query:
 #             return Response({'error': 'Search query "q" is required'}, status=status.HTTP_400_BAD_REQUEST)
-
+#         # 👉 ADD HERE
+#         grn_map = self.get_grn_by_operation(query)
 #         # Filter ItemTable using part_code, part_no, or name_description
 #         items = ItemTable.objects.filter(
 #             Q(Part_Code__icontains=query) |
@@ -2412,8 +2445,23 @@ from rest_framework import status
 #                     })
 #                 else:
 #                     subcon_added_to_total = False
+#                     grn_used = set() 
 #                     for prod in production_entries:
 #                         raw_prod_qty = float(prod.prod_qty or 0)
+
+                        
+#                         # ✅ ADD GRN HERE
+#                         op_no = bom.OPNo.strip()
+#                         lot_no = (prod.lot_no or "N/A").split("|")[0]
+
+#                         grn_qty = 0
+#                         if (op_no, lot_no) not in grn_used:
+#                             grn_qty = grn_map.get(op_no, {}).get(lot_no, 0)
+#                             grn_used.add((op_no, lot_no))
+
+
+#                         # 👉 FINAL PROD QTY = PROD + GRN
+#                         raw_prod_qty += grn_qty
 
 #                         qc_flag = bool(getattr(bom, "QC", False))
 
@@ -2556,41 +2604,83 @@ from rest_framework import status
 
 
 
+## In this api prod_qty can get through production+ InwardChallan
+
 def safe_float(value):
-        try:
-            return float(value)
-        except:
-            return 0
+    try:
+        return float(value)
+    except:
+        return 0
 
-# wip = prodqty+grnqty(jobworkinwardchallan)
+
 class WIPStockreport(APIView):
-    
-    def get_grn_by_operation(self, item_code):
-        grn_data = defaultdict(lambda: defaultdict(float))
 
-        queryset = JobworkInwardChallanTable.objects.filter(
-            ItemCode__icontains=item_code
+    # ==================================================================
+    # Heat-wise operation summary (Inward Challan + Production)
+    # Ported from HeatSummaryAPIView, scoped to a single FG item so it
+    # can be reused inside the WIP loop for every matched item.
+    # ==================================================================
+
+    def get_operation_summary(self, fg_item, bom_items):
+        operation_summary = defaultdict(lambda: defaultdict(float))
+
+        part_no = fg_item.part_no
+
+        # RM part code from OP10 — matches HeatSummaryAPIView's field exactly
+        rm_part = None
+        for bom in bom_items:
+            if str(bom.OPNo).strip() == "10":
+                rm_part = bom.BomPartCode
+                break
+
+        # ---------------- Inward Challan Stock ----------------
+        inwards = InwardChallanTable.objects.filter(
+            Q(ItemDescription__startswith=rm_part)
+            | Q(ItemDescription__contains=f"Part: {part_no}")
         )
 
-        for row in queryset:
-            fg_part = row.FGPartCode or ""
-            heat_no = row.HeatNo or "N/A"
-            grn_qty = safe_float(row.GRNQty)
+        for inward in inwards:
+            item_desc = (inward.ItemDescription or "").strip()
+            operation = None
 
-            # Extract OPNo
-            parts = [p.strip() for p in fg_part.split("|")]
-            if len(parts) >= 2:
-                op_no = parts[0]   # "10"
-            else:
+            # RM Entry
+            if rm_part and item_desc.startswith(rm_part):
+                op = (inward.opno or "").upper().replace(" ", "")
+                m = re.search(r"OP:?(\d+)", op)
+                operation = m.group(1) if m else op.replace("OP", "").replace(":", "")
+
+            # FG Entry
+            elif f"Part: {part_no}" in item_desc:
+                m = re.search(r"Op:\s*OP:(\d+)", item_desc)
+                if m:
+                    operation = m.group(1)
+
+            if not operation:
                 continue
 
-            grn_data[op_no][heat_no] += grn_qty
+            heat = (inward.heat_no or "").strip()
+            qty = safe_float(inward.ChallanQty)
+            operation_summary[operation][heat] += qty
 
-        return grn_data
+        # ---------------- Production Stock ----------------
+        productions = ProductionEntry.objects.filter(ItemCode=part_no)
 
+        for prod in productions:
+            operation = (prod.operation or "").strip()
+            if "|" in operation:
+                operation = operation.split("|")[0].strip()
+
+            heat = (prod.lot_no or "").split("|")[0].strip()
+            qty = safe_float(prod.prod_qty)
+            operation_summary[operation][heat] += qty
+
+        return operation_summary
+
+    # ==================================================================
+    # Vendor / subcon balance — unchanged from your original code
+    # ==================================================================
     def get_vendor_balance_from_stock(self, part_code):
         try:
-            combined_data = []
             inward_data = []
 
             def extract_number(value):
@@ -2603,15 +2693,13 @@ class WIPStockreport(APIView):
             for inward in inward_queryset:
                 inward_items = []
                 for inv_item in inward.InwardChallanTable.all():
-
                     item_dict = {
                         "ItemDescription": inv_item.ItemDescription,
                         "ChallanQty": float(extract_number(inv_item.ChallanQty)),
                         "InQtyNOS": float(extract_number(getattr(inv_item, "InQtyNOS", 0))),
                         "ItemCode": None
                     }
-                   
-                    # pull item code from related GST details
+
                     gst_detail = getattr(inv_item, "InwardChallanGSTDetails", None)
                     if gst_detail and getattr(gst_detail, "ItemCode", None):
                         item_dict["ItemCode"] = gst_detail.ItemCode
@@ -2641,10 +2729,8 @@ class WIPStockreport(APIView):
                 "description": ""
             }))
 
-            # ---- Process inward challans ----
             for inward in inward_data:
                 challan_date = inward["ChallanDate"]
-
                 if isinstance(challan_date, str):
                     try:
                         challan_date = datetime.strptime(challan_date, "%Y-%m-%d").date()
@@ -2661,10 +2747,8 @@ class WIPStockreport(APIView):
                     grouped_by_date[(challan_date, supplier_name)][code_key]["inward_qty_kg"] += inqty_kg
                     grouped_by_date[(challan_date, supplier_name)][code_key]["description"] = item["ItemDescription"]
 
-            # ---- Process outward challans ----
             for outward in outward_queryset:
                 challan_date = outward.challan_date
-
                 if isinstance(challan_date, str):
                     try:
                         challan_date = datetime.strptime(challan_date, "%Y-%m-%d").date()
@@ -2681,11 +2765,10 @@ class WIPStockreport(APIView):
                     if not qty_value:
                         qty_value = item.get("qtyNo", 0)
                     qty = extract_number(qty_value)
-                    print("outwardqty==", qty)
+
                     grouped_by_date[(challan_date, supplier_name)][code_key]["outward_qty"] += qty
                     grouped_by_date[(challan_date, supplier_name)][code_key]["description"] = item["description"]
 
-            # ================= Find balance for specific part_code =================
             part_balance = 0
             clean_part = str(part_code).strip().upper()
 
@@ -2697,32 +2780,27 @@ class WIPStockreport(APIView):
                     code_key_str = str(code_key).upper()
                     description = str(qtys.get("description", "")).upper()
 
-                    # Match by ItemCode or Description case-insensitively
                     if clean_part in code_key_str or clean_part in description:
                         op_qty = last_balance[code_key]
                         in_qty_kg = qtys["inward_qty_kg"]
                         out_qty = qtys["outward_qty"]
-                       
-                        # closing = opening + inward - outward
-                        closing_qty = op_qty + in_qty_kg - out_qty
 
+                        closing_qty = op_qty + in_qty_kg - out_qty
                         last_balance[code_key] = closing_qty
-                        part_balance = closing_qty  # latest balance
-                        
+                        part_balance = closing_qty
+
             return round(part_balance, 2)
 
         except Exception as e:
             print(f"Error getting vendor balance: {e}")
             return 0
 
-    # ========================================================================
+    # ==================================================================
     def get(self, request):
         query = request.query_params.get('q', '').strip()
         if not query:
             return Response({'error': 'Search query "q" is required'}, status=status.HTTP_400_BAD_REQUEST)
-        # 👉 ADD HERE
-        grn_map = self.get_grn_by_operation(query)
-        # Filter ItemTable using part_code, part_no, or name_description
+
         items = ItemTable.objects.filter(
             Q(Part_Code__icontains=query) |
             Q(part_no__icontains=query) |
@@ -2733,30 +2811,28 @@ class WIPStockreport(APIView):
 
         response_data = []
 
-        # Totals initialize (these will be recalculated after merge)
-        total_rework_qty = total_reject_qty = total_prod_qty = total_pending_qc = total_subcon = total_total = 0
-
         for item in items:
-            bom_items = BOMItem.objects.filter(item=item)
+            bom_items = list(BOMItem.objects.filter(item=item))
+            if not bom_items:
+                continue
+
+            # 👉 heat-summary-based op-wise quantities for THIS item
+            operation_summary = self.get_operation_summary(item, bom_items)
 
             for bom in bom_items:
                 if not bom.PartCode or not bom.OPNo:
                     continue
 
-                operation_number = bom.OPNo.strip()   # "20"
+                operation_number = bom.OPNo.strip()
+                qc_flag = bool(getattr(bom, "QC", False))
 
-                production_entries = ProductionEntry.objects.filter(
-                    item__icontains=item.Part_Code,   
-                    operation__startswith=operation_number,                
-                #    operation__icontains=bom.OPNo,                    
-                )
+                subcon_balance = float(self.get_vendor_balance_from_stock(bom.PartCode) or 0)
+                wip_wt = float(bom.WipWt or 0)
 
-                # Get vendor balance using BOM PartCode (raw material)
-                subcon_balance = self.get_vendor_balance_from_stock(bom.PartCode)
+                heat_data = operation_summary.get(operation_number, {})
 
-                if not production_entries.exists():
-                    subcon_balance = float(subcon_balance or 0)
-                    wip_wt = float(bom.WipWt or 0)
+                if not heat_data:
+                    # no heat-summary qty for this operation -> subcon-only row
                     total = subcon_balance
                     totalwt = total * wip_wt
 
@@ -2767,6 +2843,7 @@ class WIPStockreport(APIView):
                         "OPNo": bom.OPNo,
                         "Operation": bom.Operation,
                         "PartCode": bom.PartCode,
+                        "HeatNo": None,
                         "rework_qty": 0,
                         "reject_qty": 0,
                         "prod_qty": 0,
@@ -2778,44 +2855,22 @@ class WIPStockreport(APIView):
                         "totalwt": totalwt
                     })
                 else:
-                    subcon_added_to_total = False
-                    grn_used = set() 
-                    for prod in production_entries:
-                        raw_prod_qty = float(prod.prod_qty or 0)
+                    for heat_no, qty in heat_data.items():
+                        raw_qty = float(qty or 0)
 
-                        
-                        # ✅ ADD GRN HERE
-                        op_no = bom.OPNo.strip()
-                        lot_no = (prod.lot_no or "N/A").split("|")[0]
-
-                        grn_qty = 0
-                        if (op_no, lot_no) not in grn_used:
-                            grn_qty = grn_map.get(op_no, {}).get(lot_no, 0)
-                            grn_used.add((op_no, lot_no))
-
-
-                        # 👉 FINAL PROD QTY = PROD + GRN
-                        raw_prod_qty += grn_qty
-
-                        qc_flag = bool(getattr(bom, "QC", False))
-
+                        # 👉 QC yes/no split (same rule as before)
                         if qc_flag:
-                            pending_qc = raw_prod_qty   # QC required
+                            pending_qc = raw_qty
                             prod_qty = 0
                         else:
                             pending_qc = 0
-                            prod_qty = raw_prod_qty     # Direct production
+                            prod_qty = raw_qty
 
-
-                        
-                        # pending_qc = 0 if getattr(bom, "QC", "").lower() in ["no", "n"] else float(prod.prod_qty or 0)
-                        rework = float(prod.rework_qty or 0)
-                        reject = float(prod.reject_qty or 0)
-                        # prod_qty = float(prod.prod_qty or 0)
-                        subcon_balance = float(subcon_balance or 0)
+                        # rework / reject not available from heat summary (see NOTE #2)
+                        rework = 0
+                        reject = 0
 
                         total = rework + reject + prod_qty + pending_qc + subcon_balance
-                        wip_wt = float(bom.WipWt or 0)
                         totalwt = total * wip_wt
 
                         response_data.append({
@@ -2825,40 +2880,27 @@ class WIPStockreport(APIView):
                             "OPNo": bom.OPNo,
                             "Operation": bom.Operation,
                             "PartCode": bom.PartCode,
+                            "HeatNo": heat_no,
                             "rework_qty": rework,
                             "reject_qty": reject,
                             "prod_qty": prod_qty,
                             "Total": total,
                             "WipWt": wip_wt,
-                            "WipRate": float(bom.WipRate),
+                            "WipRate": float(bom.WipRate or 0),
                             "pending_qc": pending_qc,
                             "subcon": abs(subcon_balance),
                             "totalwt": totalwt
                         })
 
-                        # (original incremental totals kept but we'll recalc below to ensure correctness)
-                        total_rework_qty += rework
-                        total_reject_qty += reject
-                        total_prod_qty += prod_qty
-                        total_pending_qc += pending_qc
-                        total_total += total
-
-                        if not subcon_added_to_total:
-                            total_subcon += subcon_balance
-                            subcon_added_to_total = True
-
         if not response_data:
             return Response({'message': 'No matching BOM or production entries found'}, status=status.HTTP_404_NOT_FOUND)
 
         # ==========================================
-        # 🔥 MERGE DUPLICATE OPNo ROWS
+        # 🔥 MERGE DUPLICATE OPNo ROWS (heats collapse into one row per OPNo)
         # ==========================================
-        merged = {}      
-
+        merged = {}
 
         for row in response_data:
-            
-
             key = (
                 row["part_code"],
                 row["part_no"],
@@ -2868,7 +2910,6 @@ class WIPStockreport(APIView):
             )
 
             if key not in merged:
-                # ensure numeric fields are numbers (not None)
                 merged[key] = {
                     **row,
                     "rework_qty": float(row.get("rework_qty") or 0),
@@ -2880,35 +2921,28 @@ class WIPStockreport(APIView):
                     "WipWt": float(row.get("WipWt") or 0),
                     "totalwt": float(row.get("totalwt") or 0),
                 }
+                merged[key].pop("HeatNo", None)  # a merged row can span multiple heats
             else:
-                # Existing row → Add qty fields
-                merged[key]["rework_qty"] = (merged[key]["rework_qty"] or 0) + (row.get("rework_qty") or 0)
-                merged[key]["reject_qty"] = (merged[key]["reject_qty"] or 0) + (row.get("reject_qty") or 0)
-                merged[key]["prod_qty"] = (merged[key]["prod_qty"] or 0) + (row.get("prod_qty") or 0)
-                merged[key]["pending_qc"] = (merged[key]["pending_qc"] or 0) + (row.get("pending_qc") or 0)
+                merged[key]["rework_qty"] += row.get("rework_qty") or 0
+                merged[key]["reject_qty"] += row.get("reject_qty") or 0
+                merged[key]["prod_qty"] += row.get("prod_qty") or 0
+                merged[key]["pending_qc"] += row.get("pending_qc") or 0
+                # subcon stays as-is (do not add again)
 
-                # subcon should remain the same (do not add again)
-                # Recalculate Total
                 merged[key]["Total"] = (
-                    (merged[key]["rework_qty"] or 0)
-                    + (merged[key]["reject_qty"] or 0)
-                    + (merged[key]["prod_qty"] or 0)
-                    + (merged[key]["pending_qc"] or 0)
-                    + (merged[key]["subcon"] or 0)
+                    merged[key]["rework_qty"]
+                    + merged[key]["reject_qty"]
+                    + merged[key]["prod_qty"]
+                    + merged[key]["pending_qc"]
+                    + merged[key]["subcon"]
                 )
+                merged[key]["totalwt"] = merged[key]["Total"] * merged[key]["WipWt"]
 
-                # Recalculate totalwt
-                merged[key]["totalwt"] = merged[key]["Total"] * float(merged[key].get("WipWt") or 0)
-
-        # Replace response data with merged rows
         response_data = list(merged.values())
 
-                
-
         # ================================================
-        # 🔥 RECALCULATE TOTAL SUMMARY AFTER MERGE
+        # 🔥 TOTAL SUMMARY (recomputed after merge)
         # ================================================
-        # reset totals and recompute from merged data to ensure correctness
         total_rework_qty = total_reject_qty = total_prod_qty = total_pending_qc = total_subcon = total_total = 0
 
         for row in response_data:
@@ -2917,13 +2951,8 @@ class WIPStockreport(APIView):
             total_prod_qty += row.get("prod_qty") or 0
             total_pending_qc += row.get("pending_qc") or 0
             total_total += row.get("Total") or 0
-
-            # subcon add once per merged OP row
             total_subcon += row.get("subcon") or 0
 
-        # =====================================================
-        # 🔥 FINAL RESPONSE
-        # =====================================================
         return Response({
             "totals": {
                 "total_rework": total_rework_qty,
@@ -2935,8 +2964,6 @@ class WIPStockreport(APIView):
             },
             "data": response_data
         }, status=status.HTTP_200_OK)
-
-
 
 
 
@@ -4141,3 +4168,315 @@ def get_missing_rm_items(request):
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
+
+
+# new api inward stock go to wip ok qty
+import re
+from collections import defaultdict
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from All_Masters.models import ItemTable, BOMItem
+from .models import InwardChallanTable
+
+
+# class HeatSummaryAPIView(APIView):
+#     def get(self, request):
+        
+#         search = request.query_params.get("part_no", "").strip()
+
+#         try:
+#             fg_item = (
+#                 ItemTable.objects
+#                 .prefetch_related("bom_items")
+#                 .get(
+#                     Q(part_no__iexact=search) |
+#                     Q(Part_Code__iexact=search) |
+#                     Q(Name_Description__iexact=search)
+#                 )
+#             )
+#         except ItemTable.DoesNotExist:
+#             return Response(
+#                 {"error": "FG Part not found"},
+#                 status=status.HTTP_404_NOT_FOUND
+#             )
+#         except ItemTable.MultipleObjectsReturned:
+#             return Response(
+#                 {
+#                     "error": "Multiple FG items found. Please search using Part No or a unique value."
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         part_no = fg_item.part_no
+
+#         bom_items = list(
+#             BOMItem.objects.filter(item=fg_item).order_by("OPNo")
+#         )
+
+#         if not bom_items:
+#             return Response(
+#                 {
+#                     "part_no": part_no,
+#                     "operations": []
+#                 }
+#             )
+
+#         # -----------------------------
+#         # OP10 RM Part
+#         # -----------------------------
+#         rm_part = None
+
+#         for bom in bom_items:
+#             if str(bom.OPNo) == "10":
+#                 rm_part = bom.BomPartCode
+#                 break
+
+#         operation_summary = defaultdict(lambda: defaultdict(float))
+
+#         inwards = InwardChallanTable.objects.all()
+
+#         for inward in inwards:
+
+#             item_desc = (inward.ItemDescription or "").strip()
+
+#             operation = None
+#             matched = False
+
+#             # ====================================================
+#             # CASE-1 RM ENTRY
+#             # ====================================================
+#             if rm_part and item_desc.startswith(rm_part):
+
+#                 matched = True
+
+#                 op = (inward.opno or "").upper().replace(" ", "")
+
+#                 m = re.search(r'OP:?(\d+)', op)
+
+#                 if m:
+#                     operation = m.group(1)
+#                 else:
+#                     operation = op.replace("OP", "").replace(":", "")
+
+#             # ====================================================
+#             # CASE-2 FG ENTRY
+#             # ====================================================
+#             elif f"Part: {part_no}" in item_desc:
+
+#                 matched = True
+
+#                 m = re.search(r'Op:\s*OP:(\d+)', item_desc)
+
+#                 if m:
+#                     operation = m.group(1)
+
+#             if not matched or not operation:
+#                 continue
+
+#             heat = (inward.heat_no or "").strip()
+
+#             try:
+#                 qty = float(inward.ChallanQty or 0)
+#             except:
+#                 qty = 0
+
+#             operation_summary[operation][heat] += qty
+
+#         # -----------------------------
+#         # Final Response
+#         # -----------------------------
+#         operations = []
+
+#         for bom in bom_items:
+
+#             op = str(bom.OPNo)
+
+#             heats = []
+
+#             if op in operation_summary:
+
+#                 for heat_no, qty in operation_summary[op].items():
+
+#                     heats.append({
+#                         "heat_no": heat_no,
+#                         "challan_qty": qty
+#                     })
+
+#             operations.append({
+#                 "opno": op,
+#                 "operation_name": bom.Operation,
+#                 "heat_details": heats
+#             })
+
+#         return Response({
+#             "part_no": part_no,
+#             "operations": operations
+#         })
+
+    
+
+import re
+from collections import defaultdict
+from django.db.models import Q
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from All_Masters.models import ItemTable, BOMItem
+from Production.models import ProductionEntry
+from .models import InwardChallanTable
+
+
+def safe_float(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+class HeatSummaryAPIView(APIView):
+    def get(self, request):
+
+        search = request.query_params.get("part_no", "").strip()
+
+        if not search:
+            return Response(
+                {"error": "part_no is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            fg_item = (
+                ItemTable.objects
+                .prefetch_related("bom_items")
+                .get(
+                    Q(part_no__iexact=search)
+                    | Q(Part_Code__iexact=search)
+                    | Q(Name_Description__iexact=search)
+                )
+            )
+
+        except ItemTable.DoesNotExist:
+            return Response(
+                {"error": "FG Part not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        except ItemTable.MultipleObjectsReturned:
+            return Response(
+                {
+                    "error": "Multiple FG items found. Search using unique value."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        part_no = fg_item.part_no
+
+        bom_items = list(
+            BOMItem.objects.filter(item=fg_item).order_by("OPNo")
+        )
+
+        if not bom_items:
+            return Response({})
+
+        # -------------------------
+        # RM Part of OP10
+        # -------------------------
+
+        rm_part = None
+
+        for bom in bom_items:
+            if str(bom.OPNo) == "10":
+                rm_part = bom.BomPartCode
+                break
+
+        operation_summary = defaultdict(lambda: defaultdict(float))
+
+        # =====================================================
+        # Inward Challan Stock
+        # =====================================================
+
+        inwards = InwardChallanTable.objects.filter(
+            Q(ItemDescription__startswith=rm_part)
+            | Q(ItemDescription__contains=f"Part: {part_no}")
+        )
+
+        for inward in inwards:
+
+            item_desc = (inward.ItemDescription or "").strip()
+
+            operation = None
+
+            # RM Entry
+            if rm_part and item_desc.startswith(rm_part):
+
+                op = (inward.opno or "").upper().replace(" ", "")
+
+                m = re.search(r"OP:?(\d+)", op)
+
+                if m:
+                    operation = m.group(1)
+                else:
+                    operation = op.replace("OP", "").replace(":", "")
+
+            # FG Entry
+            elif f"Part: {part_no}" in item_desc:
+
+                m = re.search(r"Op:\s*OP:(\d+)", item_desc)
+
+                if m:
+                    operation = m.group(1)
+
+            if not operation:
+                continue
+
+            heat = (inward.heat_no or "").strip()
+
+            qty = safe_float(inward.ChallanQty)
+
+            operation_summary[operation][heat] += qty
+
+        # =====================================================
+        # Production Stock
+        # =====================================================
+
+        productions = ProductionEntry.objects.filter(
+            ItemCode=part_no
+        )
+
+        for prod in productions:
+
+            operation = (prod.operation or "").strip()
+
+            if "|" in operation:
+                operation = operation.split("|")[0].strip()
+
+            heat = (prod.lot_no or "").split("|")[0].strip()
+
+            qty = safe_float(prod.prod_qty)
+
+            operation_summary[operation][heat] += qty
+
+        # =====================================================
+        # Final Response
+        # =====================================================
+
+        response = {}
+
+        for bom in bom_items:
+
+            op = str(bom.OPNo)
+
+            response[op] = {}
+
+            if op in operation_summary:
+
+                for heat, qty in operation_summary[op].items():
+                    response[op][heat] = qty
+
+        return Response(response, status=status.HTTP_200_OK)
+    

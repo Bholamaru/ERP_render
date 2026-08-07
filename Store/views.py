@@ -2663,7 +2663,8 @@ class WIPStockreport(APIView):
             operation_summary[operation][heat] += qty
 
         # ---------------- Production Stock ----------------
-        productions = ProductionEntry.objects.filter(ItemCode=part_no)
+        productions = ProductionEntry.objects.filter( Q(ItemCode=part_no) |
+             Q(item__icontains=part_no))
 
         for prod in productions:
             operation = (prod.operation or "").strip()
@@ -4445,8 +4446,9 @@ class HeatSummaryAPIView(APIView):
         # =====================================================
 
         productions = ProductionEntry.objects.filter(
-            ItemCode=part_no
-        )
+          Q(ItemCode=part_no) |
+          Q(item__icontains=part_no)
+            )
 
         for prod in productions:
 

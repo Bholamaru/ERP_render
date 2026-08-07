@@ -24,4 +24,10 @@ urlpatterns = [
 
     path('inward-pending-qc/', FilteredInwardChallanAPI.as_view(), name='bom-QC-y/n-inwardchallan-data'),
 
+    path(
+        "production/qc-entries/",
+        QCProductionEntryAPIView.as_view(),
+        name="qc-production-entries"
+    ),
+
 ]

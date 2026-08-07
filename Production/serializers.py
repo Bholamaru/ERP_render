@@ -311,7 +311,7 @@ class ProductionEntrySerializer(serializers.ModelSerializer):
 
 
 
-
+"""
 
 
 
@@ -617,7 +617,7 @@ class OOPurchaseSerializer(serializers.ModelSerializer):
 
     
 
-
+"""
 
 
 
@@ -1373,4 +1373,1049 @@ class BOMItemdropSerializer(serializers.ModelSerializer):
     class Meta:
         model = BOMItem
         fields = ['item_part_code','OPNo', 'PartCode','ScracpQty','WipWt','WipRate','QtyKg']
+
+
+
+
+
+
+
+
+
+# import re
+# from decimal import Decimal, ROUND_DOWN
+# from rest_framework import serializers
+# from Store.models import InwardChallanTable
+# from django.db.models import Q
+# from All_Masters.models import ItemTable,BOMItem
+# class OOPurchaseSerializer(serializers.ModelSerializer):
+#     MachineIdleTime_Detail_Enter = MachineIdleTime_Detail_EnterSerializer(many=True)
+
+#     class Meta:
+#         model = ProductionEntry
+#         fields = '__all__'
+
+#     def get_parent_op_number(self, parent_operation):
+            
+#         text = str(parent_operation or "")
+#         match = re.search(r"OP\s*:\s*(\d+)", text)
+#         return match.group(1) if match else None
+
+
+    
+
+#     def get_parent_inward_queryset(self, production_entry, parent_op_no):
+#         """
+#         Returns FIFO queryset of matching InwardChallanTable records
+#         using the same RM / FG logic as HeatSummaryAPIView.
+#         """
+
+#         part_no = (
+#              production_entry.ItemCode
+#              or production_entry.item
+#              or ""
+#            ).strip()
+
+#         # If item contains "FGFG1001 - CAP OIL LOCK"
+#         # take only the part number.
+#         if " - " in part_no:
+#             part_no = part_no.split(" - ")[0].strip()
+
+#         try:
+#             fg_item = ItemTable.objects.prefetch_related("bom_items").get(
+#                 Q(part_no__iexact=part_no)
+#                 | Q(Part_Code__iexact=part_no)
+#                 | Q(Name_Description__iexact=part_no)
+#             )
+#         except ItemTable.DoesNotExist:
+#             return InwardChallanTable.objects.none()
+
+#         rm_part = None
+
+#         bom_items = BOMItem.objects.filter(item=fg_item).order_by("OPNo")
+
+#         for bom in bom_items:
+#             if str(bom.OPNo) == "10":
+#                 rm_part = bom.BomPartCode
+#                 break
+
+#         heat = str(production_entry.lot_no or "").split("|")[0].strip()
+
+#         inward_qs = InwardChallanTable.objects.filter(
+#             heat_no__iexact=heat
+#         ).order_by("id")
+
+#         matched_ids = []
+
+#         for inward in inward_qs:
+
+#             item_desc = (inward.ItemDescription or "").strip()
+
+#             operation = None
+
+#             if rm_part and item_desc.startswith(rm_part):
+
+#                 op = (inward.opno or "").upper().replace(" ", "")
+
+#                 m = re.search(r"OP:?(\d+)", op)
+
+#                 if m:
+#                     operation = m.group(1)
+#                 else:
+#                     operation = op.replace("OP", "").replace(":", "")
+
+#             elif f"Part: {part_no}" in item_desc:
+
+#                 m = re.search(r"Op:\s*OP:(\d+)", item_desc)
+
+#                 if m:
+#                     operation = m.group(1)
+
+#             if operation == str(parent_op_no):
+#                 matched_ids.append(inward.id)
+
+#         return InwardChallanTable.objects.filter(
+#             id__in=matched_ids
+#         ).order_by("id")
+
+
+#     def subtract_from_inward(self, production_entry, parent_op_no, qty):
+
+#         remaining = Decimal(qty)
+
+#         inward_rows = self.get_parent_inward_queryset(
+#             production_entry,
+#             parent_op_no
+#         )
+
+#         if not inward_rows.exists():
+#             print("❌ No matching inward stock found.")
+#             return
+
+#         print(f"📦 Remaining to consume from Inward = {remaining}")
+
+#         for inward in inward_rows:
+
+#             if remaining <= 0:
+#                 break
+
+#             current_qty = Decimal(inward.ChallanQty or 0)
+
+#             if current_qty <= 0:
+#                 continue
+
+#             consume = min(current_qty, remaining)
+
+#             inward.ChallanQty = str(current_qty - consume)
+
+#             inward.save(update_fields=["ChallanQty"])
+
+#             print(
+#                 f"✓ Inward {inward.id}: "
+#                 f"{current_qty} -> {inward.ChallanQty}"
+#             )
+
+#             remaining -= consume
+
+#         if remaining > 0:
+#             print(
+#                 f"⚠ Still Remaining after inward consumption = {remaining}"
+#             )
+
+
+    
+
+
+    
+        
+#     def subtract_from_parent_operation(self, production_entry):
+
+#         parent_op_no = self.get_parent_op_number(
+#             production_entry.ParentOperation
+#         )
+
+#         if not parent_op_no:
+#             print("❌ No parent operation found.")
+#             return
+
+#         current_op_no = str(
+#             production_entry.operation or ""
+#         ).split("|")[0].strip()
+
+#         # Safety
+#         if current_op_no == parent_op_no:
+#             return
+
+#         item = production_entry.item
+
+#         heat_no = str(
+#             production_entry.lot_no or ""
+#         ).split("|")[0].strip()
+
+#         required_qty = Decimal(
+#             production_entry.prod_qty or 0
+#         )
+
+#         print(
+#             f"\n🔄 Need Parent Stock = {required_qty}"
+#             f"\nParent OP = {parent_op_no}"
+#             f"\nHeat = {heat_no}"
+#         )
+
+#         parent_entries = ProductionEntry.objects.filter(
+#             item=item,
+#             lot_no__startswith=heat_no,
+#             operation__startswith=parent_op_no
+#         ).order_by("-id")
+
+#         remaining = Decimal(required_qty)
+
+#         # ---------------------------------------------------------
+#         # STEP-1
+#         # Consume Parent Production first
+#         # ---------------------------------------------------------
+
+#         for parent in parent_entries:
+
+#             if remaining <= 0:
+#                 break
+
+#             current_qty = Decimal(parent.prod_qty or 0)
+
+#             if current_qty <= 0:
+#                 continue
+
+#             consume = min(current_qty, remaining)
+
+#             parent.prod_qty = str(current_qty - consume)
+
+#             parent.save(update_fields=["prod_qty"])
+
+#             print(
+#                 f"✅ Parent Production {parent.id}"
+#                 f" : {current_qty} -> {parent.prod_qty}"
+#             )
+
+#             remaining -= consume
+
+#         # ---------------------------------------------------------
+#         # STEP-2
+#         # Remaining -> Inward FIFO
+#         # ---------------------------------------------------------
+
+#         if remaining > 0:
+
+#             print(
+#                 f"📦 Production insufficient."
+#                 f"\nRemaining={remaining}"
+#                 f"\nTrying Inward..."
+#             )
+
+#             self.subtract_from_inward(
+#                 production_entry,
+#                 parent_op_no,
+#                 remaining
+#             )
+
+#         else:
+
+#             print("✅ Fully consumed from Production.")
+
+
+#     # -------------------------------------------------------------
+#     # Helper: Extract BOMQty numeric value from ParentOperation string
+#     # -------------------------------------------------------------
+#     def extract_bom_qty(self, parent_operation):
+#         text = str(parent_operation or "")
+#         print(f"[EXTRACT_BOM] Input text: '{text}'", flush=True)
+#         match = re.search(r"BOMQty:\s*([0-9]+(?:\.[0-9]+)?)", text, re.IGNORECASE)
+#         if not match:
+#             print(f"⚠️ Could not extract BOMQty from: '{text}', defaulting to 1", flush=True)
+#             return Decimal("1")
+#         try:
+#             bom_qty = Decimal(match.group(1))
+#             print(f"✅ Extracted BOMQty: {bom_qty}", flush=True)
+#             return bom_qty
+#         except Exception as e:
+#             print(f"⚠️ Error extracting BOMQty: {e}, using default 1", flush=True)
+#             return Decimal("1")
+
+#     # -------------------------------------------------------------
+#     # Compute effective qty (depends on operation type)
+#     # -------------------------------------------------------------
+#     def compute_effective_qty(self, operation, prod_qty, parent_operation):
+#         print(f"[COMPUTE_QTY] START - operation={operation}, prod_qty={prod_qty}", flush=True)
+        
+#         prod_qty = Decimal(str(prod_qty or 0))
+#         operation_str = str(operation or "").strip().replace(" ", "").replace("|", "")
+#         bom_qty = self.extract_bom_qty(parent_operation)
+
+#         print(f"DEBUG: operation_str={operation_str}, bom_qty={bom_qty}, prod_qty={prod_qty}", flush=True)
+
+#         # ✅ If operation starts with '10' → multiply prod_qty * BOMQty
+#         if operation_str.startswith("10"):
+#             effective = (prod_qty * bom_qty).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+#             print(f"✅ Operation starts with 10 → {prod_qty} × {bom_qty} = {effective}", flush=True)
+#             return effective
+
+#         # Otherwise → just prod_qty
+#         print(f"⚪ Operation not starting with 10 → Use prod_qty only = {prod_qty}", flush=True)
+#         return prod_qty
+
+#     # -------------------------------------------------------------
+#     # Update ParentOperation when operation starts with "10"
+#     # -------------------------------------------------------------
+#     def update_parent_operation_for_operation_10(self, production, original_parent_operation=None):
+#         print(f"[UPDATE_PARENT_OP] START - operation={production.operation}", flush=True)
+#         operation = str(production.operation or "").strip().replace(" ", "").replace("|", "")
+#         if not operation.startswith("10"):
+#             print(f"[UPDATE_PARENT_OP] Operation doesn't start with 10, skipping", flush=True)
+#             return
+
+#         prod_qty = Decimal(production.prod_qty or 0)
+#         parent_op_source = original_parent_operation if original_parent_operation is not None else production.ParentOperation
+#         original_bom_qty = self.extract_bom_qty(parent_op_source)
+
+#         new_bom_qty = (original_bom_qty * prod_qty) - prod_qty
+#         if new_bom_qty < 0:
+#             new_bom_qty = Decimal("0")
+
+#         new_bom_qty_str = str(new_bom_qty.quantize(Decimal("0.001")))
+#         production.ParentOperation = f"ScracpQty: N/A | BOMQty: {new_bom_qty_str}"
+#         production.save(update_fields=["ParentOperation"])
+
+#         print(f"📝 Updated ParentOperation for operation 10: BOMQty {original_bom_qty} → {new_bom_qty_str}", flush=True)
+
+#     # -------------------------------------------------------------
+#     # CREATE
+#     # -------------------------------------------------------------
+#     def create(self, validated_data):
+#         print("\n" + "="*80, flush=True)
+#         print("🚀 OOPurchaseSerializer.create() CALLED", flush=True)
+#         print("="*80 + "\n", flush=True)
+        
+#         # Extract nested data
+#         MachineIdleTime_Detail_Enter_data = validated_data.pop('MachineIdleTime_Detail_Enter', [])
+        
+#         # Store original ParentOperation before creating the object
+#         original_parent_operation = validated_data.get('ParentOperation', None)
+        
+#         # Create production entry
+#         production_entry = ProductionEntry.objects.create(**validated_data)
+       
+#         self.subtract_from_parent_operation(production_entry)
+
+#         print(f"✅ Created ProductionEntry: ID={production_entry.id}", flush=True)
+        
+#         # Create related MachineIdleTime entries
+#         for MachineIdleTime_data in MachineIdleTime_Detail_Enter_data:
+#             MachineIdleTime_Detail = MachineIdleTime.objects.create(**MachineIdleTime_data)
+#             production_entry.MachineIdleTime_Detail_Enter.add(MachineIdleTime_Detail)
+        
+#         # Update ParentOperation if operation starts with "10"
+#         self.update_parent_operation_for_operation_10(production_entry, original_parent_operation=original_parent_operation)
+
+#         # Extract heat number
+#         lot_no_value = (production_entry.lot_no or "").strip()
+#         heat_no = lot_no_value.split("|")[0].strip() if "|" in lot_no_value else lot_no_value
+#         print(f"🔍 Extracted HeatNo: {heat_no}", flush=True)
+
+#         # Compute effective quantity based on operation type
+#         operation = (production_entry.operation or "").strip()
+#         prod_qty = Decimal(production_entry.prod_qty or 0)
+
+#         qty_to_subtract = self.compute_effective_qty(operation, prod_qty, original_parent_operation)
+        
+#         # print(f"📊 Quantity to subtract: {qty_to_subtract}", flush=True)
+
+#         # if qty_to_subtract <= 0:
+#         #     print(f"⚠️ qty_to_subtract <= 0, skipping FIFO subtraction", flush=True)
+#         #     return production_entry
+        
+#         # Subtract only when operation starts with 10
+#         operation_clean = str(operation).replace(" ", "").split("|")[0]
+
+#         if not operation_clean.startswith("10"):
+#             print("⏭️ Skipping FIFO subtraction — operation is not starting with 10", flush=True)
+#             return production_entry
+
+#         if qty_to_subtract <= 0:
+#             print(f"⚠️ qty_to_subtract <= 0, skipping FIFO subtraction", flush=True)
+#             return production_entry
+
+# # FIFO subtraction logic continues...
+
+        
+
+         
+
+
+
+#         # FIFO subtraction from MaterialChallanTable
+#         print(f"🔄 Starting FIFO subtraction for HeatNo: {heat_no}", flush=True)
+#         remaining = Decimal(qty_to_subtract)
+#         for item in MaterialChallanTable.objects.filter(HeatNo__iexact=heat_no).order_by('id'):
+#             if remaining <= 0:
+#                 break
+#             current_qty = Decimal(item.Qty or 0)
+#             if current_qty <= 0:
+#                 continue
+#             to_subtract = min(current_qty, remaining)
+#             item.Qty = str(current_qty - to_subtract)
+#             item.save(update_fields=["Qty"])
+#             print(f"✓ ChallanTable {item.id} FIFO subtract: {current_qty} → {item.Qty} (−{to_subtract}, HeatNo={heat_no})", flush=True)
+#             remaining -= to_subtract
+
+#         print(f"✅ OOPurchaseSerializer.create() COMPLETED\n", flush=True)
+        
+
+
+#         return production_entry
+
+#     # -------------------------------------------------------------
+#     # UPDATE
+#     # -------------------------------------------------------------
+#     def update(self, instance, validated_data):
+#         print("\n" + "="*80, flush=True)
+#         print("🔄 OOPurchaseSerializer.update() CALLED", flush=True)
+#         print("="*80 + "\n", flush=True)
+        
+#         # Extract nested data
+#         MachineIdleTime_Detail_Enter_data = validated_data.pop('MachineIdleTime_Detail_Enter', [])
+        
+#         # Store old values for restoration
+#         old_lot_no_value = (instance.lot_no or "").strip()
+#         old_heat_no = old_lot_no_value.split("|")[0].strip() if "|" in old_lot_no_value else old_lot_no_value
+#         old_qty_effective = self.compute_effective_qty(instance.operation, instance.prod_qty, instance.ParentOperation)
+        
+#         # Store original ParentOperation
+#         original_parent_operation = validated_data.get('ParentOperation', instance.ParentOperation)
+
+#         # Apply updates
+#         for attr, value in validated_data.items():
+#             setattr(instance, attr, value)
+#         instance.save()
+#         print(f"✅ Updated ProductionEntry: ID={instance.id}", flush=True)
+
+#         # Update nested MachineIdleTime entries
+#         instance.MachineIdleTime_Detail_Enter.clear()
+#         for MachineIdleTime_data in MachineIdleTime_Detail_Enter_data:
+#             MachineIdleTime_Detail = MachineIdleTime.objects.create(**MachineIdleTime_data)
+#             instance.MachineIdleTime_Detail_Enter.add(MachineIdleTime_Detail)
+
+#         # Update ParentOperation if operation starts with "10"
+#         self.update_parent_operation_for_operation_10(instance, original_parent_operation=original_parent_operation)
+
+#         # ♻️ Restore old quantity to MaterialChallanTable
+#         if old_qty_effective > 0:
+#             old_item = MaterialChallanTable.objects.filter(HeatNo__iexact=old_heat_no).order_by('id').first()
+#             if old_item:
+#                 restored_val = Decimal(old_item.Qty or 0) + old_qty_effective
+#                 old_item.Qty = str(restored_val)
+#                 old_item.save(update_fields=["Qty"])
+#                 print(f"♻️ Restored ChallanTable {old_item.id}: +{old_qty_effective} (HeatNo={old_heat_no})", flush=True)
+
+#         # Subtract new quantity
+#         new_lot_no_value = (instance.lot_no or "").strip()
+#         new_heat_no = new_lot_no_value.split("|")[0].strip() if "|" in new_lot_no_value else new_lot_no_value
+#         new_operation = validated_data.get('operation', instance.operation)
+#         new_prod_qty = Decimal(validated_data.get('prod_qty', instance.prod_qty) or 0)
+
+#         new_qty_effective = self.compute_effective_qty(new_operation, new_prod_qty, original_parent_operation)
+#         print(f"📊 New quantity to subtract: {new_qty_effective}", flush=True)
+
+#         # if new_qty_effective <= 0:
+#         #     print(f"⚠️ new_qty_effective <= 0, skipping FIFO subtraction", flush=True)
+#         #     return instance
+        
+
+#         operation_clean = str(new_operation).replace(" ", "").split("|")[0]
+
+#         if not operation_clean.startswith("10"):
+#             print("⏭️ Skipping FIFO subtraction — operation is not starting with 10", flush=True)
+#             return instance
+
+#         if new_qty_effective <= 0:
+#             print(f"⚠️ new_qty_effective <= 0, skipping FIFO subtraction", flush=True)
+#             return instance
+
+#         # FIFO subtraction continues...
+
+        
+
+
+
+
+#         # FIFO subtraction
+#         print(f"🔄 Starting FIFO subtraction for HeatNo: {new_heat_no}", flush=True)
+#         remaining_new = Decimal(new_qty_effective)
+#         for item in MaterialChallanTable.objects.filter(HeatNo__iexact=new_heat_no).order_by('id'):
+#             if remaining_new <= 0:
+#                 break
+#             current_qty = Decimal(item.Qty or 0)
+#             if current_qty <= 0:
+#                 continue
+#             to_subtract = min(current_qty, remaining_new)
+#             item.Qty = str(current_qty - to_subtract)
+#             item.save(update_fields=["Qty"])
+#             print(f"✓ Updated ChallanTable {item.id} FIFO: {current_qty} → {item.Qty} (−{to_subtract}, HeatNo={new_heat_no})", flush=True)
+#             remaining_new -= to_subtract
+
+#         print(f"✅ OOPurchaseSerializer.update() COMPLETED\n", flush=True)
+#         return instance
+
+
+"""This is the final working on both side server and local
+In this Production and Inwardchallan both side heat no wise stock will subtract"""
+import re
+from decimal import Decimal, ROUND_DOWN
+from rest_framework import serializers
+from Store.models import InwardChallanTable
+from django.db.models import Q
+from All_Masters.models import ItemTable,BOMItem
+class OOPurchaseSerializer(serializers.ModelSerializer):
+    MachineIdleTime_Detail_Enter = MachineIdleTime_Detail_EnterSerializer(many=True)
+
+    class Meta:
+        model = ProductionEntry
+        fields = '__all__'
+
+    def get_parent_op_number(self, parent_operation):
+            
+        text = str(parent_operation or "")
+        match = re.search(r"OP\s*:\s*(\d+)", text)
+        return match.group(1) if match else None
+
+
+    
+
+    def get_parent_inward_queryset(self, production_entry, parent_op_no):
+        """
+        Return FIFO matching InwardChallan rows.
+
+        Matching Rules:
+        1. Same Heat No
+        2. Same Parent Operation
+        3. Match RM / Semi / FG Part from BOM
+        """
+
+        # -------------------------------------------------
+        # FG Part
+        # production_entry.item =
+        # "FG1013 | B2AW | BLEEDER-REM"
+        # -------------------------------------------------
+
+        item_text = (production_entry.item or "").strip()
+
+        fg_part = item_text.split("|")[0].strip()
+
+        heat_no = (production_entry.lot_no or "").split("|")[0].strip()
+
+        print("=" * 70)
+        print("Searching Parent Inward")
+        print("FG Part :", fg_part)
+        print("Parent OP :", parent_op_no)
+        print("Heat :", heat_no)
+        print("=" * 70)
+
+        # -------------------------------------------------
+        # Parent BOM
+        # -------------------------------------------------
+
+        bom = (
+            BOMItem.objects
+            .filter(
+                item__part_no=fg_part,
+                OPNo=str(parent_op_no)
+            )
+            .first()
+        )
+
+        if not bom:
+            print(
+                f"❌ BOM not found "
+                f"(FG={fg_part}, OP={parent_op_no})"
+            )
+            return InwardChallanTable.objects.none()
+
+        search_parts = []
+
+        if bom.BomPartCode:
+            search_parts.append(bom.BomPartCode.strip())
+
+        if bom.PartCode:
+            search_parts.append(bom.PartCode.strip())
+
+        print("Search Parts :", search_parts)
+
+        # -------------------------------------------------
+        # Heat Wise FIFO
+        # -------------------------------------------------
+
+        inward_qs = (
+            InwardChallanTable.objects
+            .filter(
+                heat_no__iexact=heat_no
+            )
+            .order_by("id")
+        )
+
+        matched_ids = []
+
+        for inward in inward_qs:
+
+            item_desc = (inward.ItemDescription or "").strip()
+
+            # ---------------------------------------------
+            # RM Inward
+            # ---------------------------------------------
+            if inward.opno:
+
+                op = inward.opno.upper().replace(" ", "")
+
+                m = re.search(r"OP:?(\d+)", op)
+
+                if m:
+                    inward_op = m.group(1)
+                else:
+                    inward_op = op.replace("OP", "").replace(":", "")
+
+                if inward_op != str(parent_op_no):
+                    continue
+
+                print(
+                    f"✓ RM Inward Matched "
+                    f"ID={inward.id} "
+                    f"OP={inward.opno}"
+                )
+
+                matched_ids.append(inward.id)
+                continue
+
+            # ---------------------------------------------
+            # FG Inward (Old Logic)
+            # ---------------------------------------------
+
+            matched = False
+
+            for part in search_parts:
+                if part and part in item_desc:
+                    matched = True
+                    break
+
+            if not matched:
+                if f"Part: {fg_part}" in item_desc:
+                    matched = True
+
+            if not matched:
+                continue
+
+            # Extract OP from ItemDescription
+            m = re.search(r"Op:\s*OP:(\d+)", item_desc)
+
+            if m and m.group(1) != str(parent_op_no):
+                continue
+
+            print(
+                f"✓ FG Inward Matched "
+                f"ID={inward.id}"
+            )
+
+            matched_ids.append(inward.id)
+        rows = (
+            InwardChallanTable.objects
+            .filter(id__in=matched_ids)
+            .order_by("id")
+        )
+
+        print(
+            f"Total Matched Rows = {rows.count()}"
+        )
+
+        return rows
+
+    def subtract_from_inward(self, production_entry, parent_op_no, qty):
+
+        remaining = Decimal(qty)
+
+        inward_rows = self.get_parent_inward_queryset(
+            production_entry,
+            parent_op_no
+        )
+
+        if not inward_rows.exists():
+            print("❌ No matching inward stock found.")
+            return
+
+        print(f"📦 Remaining to consume from Inward = {remaining}")
+
+        for inward in inward_rows:
+
+            if remaining <= 0:
+                break
+
+            current_qty = Decimal(inward.ChallanQty or 0)
+
+            if current_qty <= 0:
+                continue
+
+            consume = min(current_qty, remaining)
+
+            inward.ChallanQty = str(current_qty - consume)
+
+            inward.save(update_fields=["ChallanQty"])
+
+            print(
+                f"✓ Inward {inward.id}: "
+                f"{current_qty} -> {inward.ChallanQty}"
+            )
+
+            remaining -= consume
+
+        if remaining > 0:
+            print(
+                f"⚠ Still Remaining after inward consumption = {remaining}"
+            )
+
+
+    
+
+
+    
+        
+    def subtract_from_parent_operation(self, production_entry):
+
+        parent_op_no = self.get_parent_op_number(
+            production_entry.ParentOperation
+        )
+
+        if not parent_op_no:
+            print("❌ No parent operation found.")
+            return
+
+        current_op_no = str(
+            production_entry.operation or ""
+        ).split("|")[0].strip()
+
+        # Safety
+        if current_op_no == parent_op_no:
+            return
+
+        item = production_entry.item
+
+        heat_no = str(
+            production_entry.lot_no or ""
+        ).split("|")[0].strip()
+
+        required_qty = Decimal(
+            production_entry.prod_qty or 0
+        )
+
+        print(
+            f"\n🔄 Need Parent Stock = {required_qty}"
+            f"\nParent OP = {parent_op_no}"
+            f"\nHeat = {heat_no}"
+        )
+
+        parent_entries = ProductionEntry.objects.filter(
+            item=item,
+            lot_no__startswith=heat_no,
+            operation__startswith=parent_op_no
+        ).order_by("-id")
+
+        remaining = Decimal(required_qty)
+
+        # ---------------------------------------------------------
+        # STEP-1
+        # Consume Parent Production first
+        # ---------------------------------------------------------
+
+        for parent in parent_entries:
+
+            if remaining <= 0:
+                break
+
+            current_qty = Decimal(parent.prod_qty or 0)
+
+            if current_qty <= 0:
+                continue
+
+            consume = min(current_qty, remaining)
+
+            parent.prod_qty = str(current_qty - consume)
+
+            parent.save(update_fields=["prod_qty"])
+
+            print(
+                f"✅ Parent Production {parent.id}"
+                f" : {current_qty} -> {parent.prod_qty}"
+            )
+
+            remaining -= consume
+
+        # ---------------------------------------------------------
+        # STEP-2
+        # Remaining -> Inward FIFO
+        # ---------------------------------------------------------
+
+        if remaining > 0:
+
+            print(
+                f"📦 Production insufficient."
+                f"\nRemaining={remaining}"
+                f"\nTrying Inward..."
+            )
+
+            self.subtract_from_inward(
+                production_entry,
+                parent_op_no,
+                remaining
+            )
+
+        else:
+
+            print("✅ Fully consumed from Production.")
+
+
+    # -------------------------------------------------------------
+    # Helper: Extract BOMQty numeric value from ParentOperation string
+    # -------------------------------------------------------------
+    def extract_bom_qty(self, parent_operation):
+        text = str(parent_operation or "")
+        print(f"[EXTRACT_BOM] Input text: '{text}'", flush=True)
+        match = re.search(r"BOMQty:\s*([0-9]+(?:\.[0-9]+)?)", text, re.IGNORECASE)
+        if not match:
+            print(f"⚠️ Could not extract BOMQty from: '{text}', defaulting to 1", flush=True)
+            return Decimal("1")
+        try:
+            bom_qty = Decimal(match.group(1))
+            print(f"✅ Extracted BOMQty: {bom_qty}", flush=True)
+            return bom_qty
+        except Exception as e:
+            print(f"⚠️ Error extracting BOMQty: {e}, using default 1", flush=True)
+            return Decimal("1")
+
+    # -------------------------------------------------------------
+    # Compute effective qty (depends on operation type)
+    # -------------------------------------------------------------
+    def compute_effective_qty(self, operation, prod_qty, parent_operation):
+        print(f"[COMPUTE_QTY] START - operation={operation}, prod_qty={prod_qty}", flush=True)
+        
+        prod_qty = Decimal(str(prod_qty or 0))
+        operation_str = str(operation or "").strip().replace(" ", "").replace("|", "")
+        bom_qty = self.extract_bom_qty(parent_operation)
+
+        print(f"DEBUG: operation_str={operation_str}, bom_qty={bom_qty}, prod_qty={prod_qty}", flush=True)
+
+        # ✅ If operation starts with '10' → multiply prod_qty * BOMQty
+        if operation_str.startswith("10"):
+            effective = (prod_qty * bom_qty).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+            print(f"✅ Operation starts with 10 → {prod_qty} × {bom_qty} = {effective}", flush=True)
+            return effective
+
+        # Otherwise → just prod_qty
+        print(f"⚪ Operation not starting with 10 → Use prod_qty only = {prod_qty}", flush=True)
+        return prod_qty
+
+    # -------------------------------------------------------------
+    # Update ParentOperation when operation starts with "10"
+    # -------------------------------------------------------------
+    def update_parent_operation_for_operation_10(self, production, original_parent_operation=None):
+        print(f"[UPDATE_PARENT_OP] START - operation={production.operation}", flush=True)
+        operation = str(production.operation or "").strip().replace(" ", "").replace("|", "")
+        if not operation.startswith("10"):
+            print(f"[UPDATE_PARENT_OP] Operation doesn't start with 10, skipping", flush=True)
+            return
+
+        prod_qty = Decimal(production.prod_qty or 0)
+        parent_op_source = original_parent_operation if original_parent_operation is not None else production.ParentOperation
+        original_bom_qty = self.extract_bom_qty(parent_op_source)
+
+        new_bom_qty = (original_bom_qty * prod_qty) - prod_qty
+        if new_bom_qty < 0:
+            new_bom_qty = Decimal("0")
+
+        new_bom_qty_str = str(new_bom_qty.quantize(Decimal("0.001")))
+        production.ParentOperation = f"ScracpQty: N/A | BOMQty: {new_bom_qty_str}"
+        production.save(update_fields=["ParentOperation"])
+
+        print(f"📝 Updated ParentOperation for operation 10: BOMQty {original_bom_qty} → {new_bom_qty_str}", flush=True)
+
+    # -------------------------------------------------------------
+    # CREATE
+    # -------------------------------------------------------------
+    def create(self, validated_data):
+        print("\n" + "="*80, flush=True)
+        print("🚀 OOPurchaseSerializer.create() CALLED", flush=True)
+        print("="*80 + "\n", flush=True)
+        
+        # Extract nested data
+        MachineIdleTime_Detail_Enter_data = validated_data.pop('MachineIdleTime_Detail_Enter', [])
+        
+        # Store original ParentOperation before creating the object
+        original_parent_operation = validated_data.get('ParentOperation', None)
+        
+        # Create production entry
+        production_entry = ProductionEntry.objects.create(**validated_data)
+       
+        self.subtract_from_parent_operation(production_entry)
+
+        print(f"✅ Created ProductionEntry: ID={production_entry.id}", flush=True)
+        
+        # Create related MachineIdleTime entries
+        for MachineIdleTime_data in MachineIdleTime_Detail_Enter_data:
+            MachineIdleTime_Detail = MachineIdleTime.objects.create(**MachineIdleTime_data)
+            production_entry.MachineIdleTime_Detail_Enter.add(MachineIdleTime_Detail)
+        
+        # Update ParentOperation if operation starts with "10"
+        self.update_parent_operation_for_operation_10(production_entry, original_parent_operation=original_parent_operation)
+
+        # Extract heat number
+        lot_no_value = (production_entry.lot_no or "").strip()
+        heat_no = lot_no_value.split("|")[0].strip() if "|" in lot_no_value else lot_no_value
+        print(f"🔍 Extracted HeatNo: {heat_no}", flush=True)
+
+        # Compute effective quantity based on operation type
+        operation = (production_entry.operation or "").strip()
+        prod_qty = Decimal(production_entry.prod_qty or 0)
+
+        qty_to_subtract = self.compute_effective_qty(operation, prod_qty, original_parent_operation)
+        
+        # print(f"📊 Quantity to subtract: {qty_to_subtract}", flush=True)
+
+        # if qty_to_subtract <= 0:
+        #     print(f"⚠️ qty_to_subtract <= 0, skipping FIFO subtraction", flush=True)
+        #     return production_entry
+        
+        # Subtract only when operation starts with 10
+        operation_clean = str(operation).replace(" ", "").split("|")[0]
+
+        if not operation_clean.startswith("10"):
+            print("⏭️ Skipping FIFO subtraction — operation is not starting with 10", flush=True)
+            return production_entry
+
+        if qty_to_subtract <= 0:
+            print(f"⚠️ qty_to_subtract <= 0, skipping FIFO subtraction", flush=True)
+            return production_entry
+
+# FIFO subtraction logic continues...
+
+        
+
+         
+
+
+
+        # FIFO subtraction from MaterialChallanTable
+        print(f"🔄 Starting FIFO subtraction for HeatNo: {heat_no}", flush=True)
+        remaining = Decimal(qty_to_subtract)
+        for item in MaterialChallanTable.objects.filter(HeatNo__iexact=heat_no).order_by('id'):
+            if remaining <= 0:
+                break
+            current_qty = Decimal(item.Qty or 0)
+            if current_qty <= 0:
+                continue
+            to_subtract = min(current_qty, remaining)
+            item.Qty = str(current_qty - to_subtract)
+            item.save(update_fields=["Qty"])
+            print(f"✓ ChallanTable {item.id} FIFO subtract: {current_qty} → {item.Qty} (−{to_subtract}, HeatNo={heat_no})", flush=True)
+            remaining -= to_subtract
+
+        print(f"✅ OOPurchaseSerializer.create() COMPLETED\n", flush=True)
+        
+
+
+        return production_entry
+
+    # -------------------------------------------------------------
+    # UPDATE
+    # -------------------------------------------------------------
+    def update(self, instance, validated_data):
+        print("\n" + "="*80, flush=True)
+        print("🔄 OOPurchaseSerializer.update() CALLED", flush=True)
+        print("="*80 + "\n", flush=True)
+        
+        # Extract nested data
+        MachineIdleTime_Detail_Enter_data = validated_data.pop('MachineIdleTime_Detail_Enter', [])
+        
+        # Store old values for restoration
+        old_lot_no_value = (instance.lot_no or "").strip()
+        old_heat_no = old_lot_no_value.split("|")[0].strip() if "|" in old_lot_no_value else old_lot_no_value
+        old_qty_effective = self.compute_effective_qty(instance.operation, instance.prod_qty, instance.ParentOperation)
+        
+        # Store original ParentOperation
+        original_parent_operation = validated_data.get('ParentOperation', instance.ParentOperation)
+
+        # Apply updates
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        print(f"✅ Updated ProductionEntry: ID={instance.id}", flush=True)
+
+        # Update nested MachineIdleTime entries
+        instance.MachineIdleTime_Detail_Enter.clear()
+        for MachineIdleTime_data in MachineIdleTime_Detail_Enter_data:
+            MachineIdleTime_Detail = MachineIdleTime.objects.create(**MachineIdleTime_data)
+            instance.MachineIdleTime_Detail_Enter.add(MachineIdleTime_Detail)
+
+        # Update ParentOperation if operation starts with "10"
+        self.update_parent_operation_for_operation_10(instance, original_parent_operation=original_parent_operation)
+
+        # ♻️ Restore old quantity to MaterialChallanTable
+        if old_qty_effective > 0:
+            old_item = MaterialChallanTable.objects.filter(HeatNo__iexact=old_heat_no).order_by('id').first()
+            if old_item:
+                restored_val = Decimal(old_item.Qty or 0) + old_qty_effective
+                old_item.Qty = str(restored_val)
+                old_item.save(update_fields=["Qty"])
+                print(f"♻️ Restored ChallanTable {old_item.id}: +{old_qty_effective} (HeatNo={old_heat_no})", flush=True)
+
+        # Subtract new quantity
+        new_lot_no_value = (instance.lot_no or "").strip()
+        new_heat_no = new_lot_no_value.split("|")[0].strip() if "|" in new_lot_no_value else new_lot_no_value
+        new_operation = validated_data.get('operation', instance.operation)
+        new_prod_qty = Decimal(validated_data.get('prod_qty', instance.prod_qty) or 0)
+
+        new_qty_effective = self.compute_effective_qty(new_operation, new_prod_qty, original_parent_operation)
+        print(f"📊 New quantity to subtract: {new_qty_effective}", flush=True)
+
+        # if new_qty_effective <= 0:
+        #     print(f"⚠️ new_qty_effective <= 0, skipping FIFO subtraction", flush=True)
+        #     return instance
+        
+
+        operation_clean = str(new_operation).replace(" ", "").split("|")[0]
+
+        if not operation_clean.startswith("10"):
+            print("⏭️ Skipping FIFO subtraction — operation is not starting with 10", flush=True)
+            return instance
+
+        if new_qty_effective <= 0:
+            print(f"⚠️ new_qty_effective <= 0, skipping FIFO subtraction", flush=True)
+            return instance
+
+        # FIFO subtraction continues...
+
+        
+
+
+
+
+        # FIFO subtraction
+        print(f"🔄 Starting FIFO subtraction for HeatNo: {new_heat_no}", flush=True)
+        remaining_new = Decimal(new_qty_effective)
+        for item in MaterialChallanTable.objects.filter(HeatNo__iexact=new_heat_no).order_by('id'):
+            if remaining_new <= 0:
+                break
+            current_qty = Decimal(item.Qty or 0)
+            if current_qty <= 0:
+                continue
+            to_subtract = min(current_qty, remaining_new)
+            item.Qty = str(current_qty - to_subtract)
+            item.save(update_fields=["Qty"])
+            print(f"✓ Updated ChallanTable {item.id} FIFO: {current_qty} → {item.Qty} (−{to_subtract}, HeatNo={new_heat_no})", flush=True)
+            remaining_new -= to_subtract
+
+        print(f"✅ OOPurchaseSerializer.update() COMPLETED\n", flush=True)
+        return instance
 

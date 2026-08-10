@@ -5,6 +5,11 @@ from django.db import models
 
 class InwardtestQCinfo(models.Model):
     qc_no=models.CharField(max_length=300,blank=True,null=True)
+    prod_no = models.CharField(max_length=300,blank=True,null=True)
+    item = models.CharField(max_length=300,blank=True,null=True)
+    item_des = models.CharField(max_length=300,blank=True,null=True)
+    heat_no = models.CharField(max_length=300,blank=True,null=True)
+    opno = models.CharField(max_length=300,blank=True,null=True)
     sample_qty=models.CharField(max_length=300,blank=True,null=True)
     prod_qty=models.CharField(max_length=300,blank=True,null=True)
     qc_qty=models.CharField(max_length=300,blank=True,null=True)

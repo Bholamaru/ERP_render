@@ -4847,3 +4847,41 @@ class OpeningStockFGView(APIView):
                 "status": False,
                 "message": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .utils import create_tm_number
+
+
+class GenerateOpeningStockFGTMNumber(APIView):
+
+    def get(self, request):
+        try:
+            tm_no = create_tm_number()
+
+            return Response(
+                {
+                    "tm_no": tm_no,
+                    "message": "Opening Stock FG TM Number generated successfully"
+                },
+                status=status.HTTP_200_OK
+            )
+
+        except ValueError as e:
+            return Response(
+                {
+                    "error": str(e)
+                },
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        except Exception as e:
+            return Response(
+                {
+                    "error": f"Unexpected error: {str(e)}"
+                },
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )

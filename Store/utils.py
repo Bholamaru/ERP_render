@@ -47,3 +47,23 @@ def create_jobwork_challan_no():
             return inward_f4_no
 
     raise ValueError("No available challan number left for the current year range.")
+
+
+
+from datetime import datetime
+from .models  import OpeningStockFG
+def create_tm_number():
+    current_year = datetime.now().year % 100
+    next_year = (datetime.now().year + 1) % 100
+
+    prefix = f"{current_year:02d}{next_year:02d}"  # 2526
+
+    # Start from 00001 to 99999
+    for counter in range(1, 100000):
+        tm_no = f"{prefix}{counter:05d}"  # 252600001
+
+        # Check uniqueness
+        if not OpeningStockFG.objects.filter(tm_no=tm_no).exists():
+            return tm_no
+
+    raise ValueError("No available TM numbers left for the current financial year.")

@@ -111,7 +111,7 @@ urlpatterns = [
 
     path("heat-summary/",HeatSummaryAPIView.as_view(), name="heat-summary"),
 
-     path(
+    path(
         "opening-stock-fg/",
         OpeningStockFGView.as_view(),
         name="opening-stock-fg"
@@ -121,6 +121,11 @@ urlpatterns = [
         "opening-stock-fg/<int:pk>/",
         OpeningStockFGView.as_view(),
         name="opening-stock-fg-detail"
+    ),
+    path(
+        "generate-opening-stock-fg-tm/",
+        GenerateOpeningStockFGTMNumber.as_view(),
+        name="generate-opening-stock-fg-tm-no"
     ),
     
 ]

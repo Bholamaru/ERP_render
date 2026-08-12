@@ -380,26 +380,115 @@ from Production.models import ProductionEntry
 from Production.serializers import ProductionEntrySerializer
 
 
+# class QCProductionEntryAPIView(APIView):
+#     """
+#     Return only those Production Entries whose Operation
+#     has QC=True in BOM.
+#     """
+
+#     def get(self, request):
+#         production_entries = ProductionEntry.objects.all().order_by("-id")
+#         result = []
+
+#         for entry in production_entries:
+#             try:
+#                 # Example:
+#                 # item = "FGFG1006 | Toll | CoilPart"
+#                 item_part_no = entry.item.split("|")[0].strip()
+
+#                 item_obj = ItemTable.objects.get(part_no=item_part_no)
+
+#                 # Example:
+#                 # operation = "10|chFGFG1006"
+#                 operation_data = entry.operation.split("|")
+
+#                 if len(operation_data) < 2:
+#                     continue
+
+#                 op_no = operation_data[0].strip()
+#                 part_code = operation_data[1].strip()
+
+#                 bom_exists = BOMItem.objects.filter(
+#                     item=item_obj,
+#                     OPNo=op_no,
+#                     PartCode=part_code,
+#                     QC=True
+#                 ).exists()
+
+#                 if bom_exists:
+#                     result.append(entry)
+
+#             except ItemTable.DoesNotExist:
+#                 continue
+
+#             except ItemTable.MultipleObjectsReturned:
+#                 # Skip duplicate ItemTable records
+#                 continue
+
+#             except Exception:
+#                 continue
+
+#         serializer = ProductionEntrySerializer(result, many=True)
+#         return Response(serializer.data)
+
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+
+from All_Masters.models import ItemTable, BOMItem
+from Production.models import ProductionEntry
+from Production.serializers import ProductionEntrySerializer
+from .models import InwardtestQCinfo
+
+
 class QCProductionEntryAPIView(APIView):
     """
-    Return only those Production Entries whose Operation
-    has QC=True in BOM.
+    Return only those Production Entries:
+
+    1. Whose Operation has QC=True in BOM.
+    2. Whose Prod_no is NOT already present in InwardtestQCinfo.
     """
 
     def get(self, request):
-        production_entries = ProductionEntry.objects.all().order_by("-id")
+
+        existing_qc_prod_nos = set(
+            InwardtestQCinfo.objects
+            .exclude(prod_no__isnull=True)
+            .exclude(prod_no="")
+            .values_list("prod_no", flat=True)
+        )
+
+        production_entries = (
+            ProductionEntry.objects
+            .all()
+            .order_by("-id")
+        )
+
         result = []
 
         for entry in production_entries:
+
             try:
-                # Example:
-                # item = "FGFG1006 | Toll | CoilPart"
+                
+                if entry.Prod_no in existing_qc_prod_nos:
+                    continue
+
+
+                if not entry.item:
+                    continue
+
                 item_part_no = entry.item.split("|")[0].strip()
 
-                item_obj = ItemTable.objects.get(part_no=item_part_no)
+                item_obj = ItemTable.objects.get(
+                    part_no=item_part_no
+                )
 
-                # Example:
-                # operation = "10|chFGFG1006"
+
+                if not entry.operation:
+                    continue
+
                 operation_data = entry.operation.split("|")
 
                 if len(operation_data) < 2:
@@ -415,18 +504,23 @@ class QCProductionEntryAPIView(APIView):
                     QC=True
                 ).exists()
 
-                if bom_exists:
-                    result.append(entry)
+                if not bom_exists:
+                    continue
+                result.append(entry)
 
             except ItemTable.DoesNotExist:
                 continue
 
             except ItemTable.MultipleObjectsReturned:
-                # Skip duplicate ItemTable records
                 continue
 
             except Exception:
                 continue
 
-        serializer = ProductionEntrySerializer(result, many=True)
+        serializer = ProductionEntrySerializer(
+            result,
+            many=True
+        )
+
         return Response(serializer.data)
+

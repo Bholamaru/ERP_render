@@ -109,10 +109,18 @@ urlpatterns = [
     path("gate-entry/57f4/", PendingGeneralDetailsAPIView.as_view(),name="Gate-entry-57f4"),
     path("get-missing-rm/", views.get_missing_rm_items,name="rm-stockdata-whose-have-not-stock"),
 
+    path("heat-summary/",HeatSummaryAPIView.as_view(), name="heat-summary"),
+
+     path(
+        "opening-stock-fg/",
+        OpeningStockFGView.as_view(),
+        name="opening-stock-fg"
+    ),
+
     path(
-        "heat-summary/",
-        HeatSummaryAPIView.as_view(),
-        name="heat-summary"
+        "opening-stock-fg/<int:pk>/",
+        OpeningStockFGView.as_view(),
+        name="opening-stock-fg-detail"
     ),
     
 ]

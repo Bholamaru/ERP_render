@@ -2605,7 +2605,7 @@ from rest_framework import status
 
 
 ## In this api prod_qty can get through production+ InwardChallan
-
+from Quality.models import *
 def safe_float(value):
     try:
         return float(value)
@@ -2676,6 +2676,29 @@ class WIPStockreport(APIView):
             operation_summary[operation][heat] += qty
 
         return operation_summary
+
+    
+    # ==================================================================
+    # NEW: QC clearance summary (ok_qty from InwardtestQCinfo)
+    # ==================================================================
+    def get_qc_summary(self, fg_item):
+        part_no = fg_item.part_no
+        qc_summary = defaultdict(lambda: defaultdict(float))
+
+        qc_infos = InwardtestQCinfo.objects.filter(
+            Q(item__icontains=part_no)
+        )
+
+        for qc in qc_infos:
+            op = (qc.opno or "").split("|")[0].strip()
+            heat = (qc.heat_no or "").strip()
+            if not op:
+                continue
+            qc_summary[op][heat] += safe_float(qc.ok_qty)
+
+        return qc_summary
+
+    
 
     # ==================================================================
     # Vendor / subcon balance — unchanged from your original code
@@ -2819,6 +2842,7 @@ class WIPStockreport(APIView):
 
             # 👉 heat-summary-based op-wise quantities for THIS item
             operation_summary = self.get_operation_summary(item, bom_items)
+            qc_summary = self.get_qc_summary(item) 
 
             for bom in bom_items:
                 if not bom.PartCode or not bom.OPNo:
@@ -2861,8 +2885,9 @@ class WIPStockreport(APIView):
 
                         # 👉 QC yes/no split (same rule as before)
                         if qc_flag:
-                            pending_qc = raw_qty
-                            prod_qty = 0
+                            ok_qty = qc_summary.get(operation_number, {}).get(heat_no, 0.0)
+                            pending_qc = max(raw_qty - ok_qty, 0)
+                            prod_qty = ok_qty
                         else:
                             pending_qc = 0
                             prod_qty = raw_qty
@@ -4332,14 +4357,188 @@ from Production.models import ProductionEntry
 from .models import InwardChallanTable
 
 
+# def safe_float(value):
+#     try:
+#         return float(value)
+#     except (TypeError, ValueError):
+#         return 0.0
+
+
+# class HeatSummaryAPIView(APIView):
+#     def get(self, request):
+
+#         search = request.query_params.get("part_no", "").strip()
+
+#         if not search:
+#             return Response(
+#                 {"error": "part_no is required"},
+#                 status=status.HTTP_400_BAD_REQUEST,
+#             )
+
+#         try:
+#             fg_item = (
+#                 ItemTable.objects
+#                 .prefetch_related("bom_items")
+#                 .get(
+#                     Q(part_no__iexact=search)
+#                     | Q(Part_Code__iexact=search)
+#                     | Q(Name_Description__iexact=search)
+#                 )
+#             )
+
+#         except ItemTable.DoesNotExist:
+#             return Response(
+#                 {"error": "FG Part not found"},
+#                 status=status.HTTP_404_NOT_FOUND,
+#             )
+
+#         except ItemTable.MultipleObjectsReturned:
+#             return Response(
+#                 {
+#                     "error": "Multiple FG items found. Search using unique value."
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST,
+#             )
+
+#         part_no = fg_item.part_no
+
+#         bom_items = list(
+#             BOMItem.objects.filter(item=fg_item).order_by("OPNo")
+#         )
+
+#         if not bom_items:
+#             return Response({})
+
+#         # -------------------------
+#         # RM Part of OP10
+#         # -------------------------
+
+#         rm_part = None
+
+#         for bom in bom_items:
+#             if str(bom.OPNo) == "10":
+#                 rm_part = bom.BomPartCode
+#                 break
+
+#         operation_summary = defaultdict(lambda: defaultdict(float))
+
+#         # =====================================================
+#         # Inward Challan Stock
+#         # =====================================================
+
+#         inwards = InwardChallanTable.objects.filter(
+#             Q(ItemDescription__startswith=rm_part)
+#             | Q(ItemDescription__contains=f"Part: {part_no}")
+#         )
+
+#         for inward in inwards:
+
+#             item_desc = (inward.ItemDescription or "").strip()
+
+#             operation = None
+
+#             # RM Entry
+#             if rm_part and item_desc.startswith(rm_part):
+
+#                 op = (inward.opno or "").upper().replace(" ", "")
+
+#                 m = re.search(r"OP:?(\d+)", op)
+
+#                 if m:
+#                     operation = m.group(1)
+#                 else:
+#                     operation = op.replace("OP", "").replace(":", "")
+
+#             # FG Entry
+#             elif f"Part: {part_no}" in item_desc:
+
+#                 m = re.search(r"Op:\s*OP:(\d+)", item_desc)
+
+#                 if m:
+#                     operation = m.group(1)
+
+#             if not operation:
+#                 continue
+
+#             heat = (inward.heat_no or "").strip()
+
+#             qty = safe_float(inward.ChallanQty)
+
+#             operation_summary[operation][heat] += qty
+
+#         # =====================================================
+#         # Production Stock
+#         # =====================================================
+
+#         productions = ProductionEntry.objects.filter(
+#           Q(ItemCode=part_no) |
+#           Q(item__icontains=part_no)
+#             )
+
+#         for prod in productions:
+
+#             operation = (prod.operation or "").strip()
+
+#             if "|" in operation:
+#                 operation = operation.split("|")[0].strip()
+
+#             heat = (prod.lot_no or "").split("|")[0].strip()
+
+#             qty = safe_float(prod.prod_qty)
+
+#             operation_summary[operation][heat] += qty
+
+#         # =====================================================
+#         # Final Response
+#         # =====================================================
+
+#         response = {}
+
+#         for bom in bom_items:
+
+#             op = str(bom.OPNo)
+
+#             response[op] = {}
+
+#             if op in operation_summary:
+
+#                 for heat, qty in operation_summary[op].items():
+#                     response[op][heat] = qty
+
+#         return Response(response, status=status.HTTP_200_OK)
+    
+
+
 def safe_float(value):
     try:
         return float(value)
     except (TypeError, ValueError):
         return 0.0
 
-
+# this is the updated api if bom Qc=true then stock will not show 
+# when the QC(Quality>inprocess inpescation ) is not completed
 class HeatSummaryAPIView(APIView):
+
+    # ==================================================================
+    # NEW: QC clearance summary (ok_qty from InwardtestQCinfo)
+    # ==================================================================
+    def get_qc_summary(self, fg_item):
+        part_no = fg_item.part_no
+        qc_summary = defaultdict(lambda: defaultdict(float))
+
+        qc_infos = InwardtestQCinfo.objects.filter(
+            Q(item__icontains=part_no)
+        )
+
+        for qc in qc_infos:
+            op = (qc.opno or "").split("|")[0].strip()
+            heat = (qc.heat_no or "").strip()
+            if not op:
+                continue
+            qc_summary[op][heat] += safe_float(qc.ok_qty)
+
+        return qc_summary
+
     def get(self, request):
 
         search = request.query_params.get("part_no", "").strip()
@@ -4464,6 +4663,12 @@ class HeatSummaryAPIView(APIView):
             operation_summary[operation][heat] += qty
 
         # =====================================================
+        # QC Clearance Summary                                   # NEW
+        # =====================================================
+
+        qc_summary = self.get_qc_summary(fg_item)   # NEW
+
+        # =====================================================
         # Final Response
         # =====================================================
 
@@ -4472,13 +4677,173 @@ class HeatSummaryAPIView(APIView):
         for bom in bom_items:
 
             op = str(bom.OPNo)
+            qc_flag = bool(getattr(bom, "QC", False))   # NEW
 
             response[op] = {}
 
             if op in operation_summary:
 
                 for heat, qty in operation_summary[op].items():
-                    response[op][heat] = qty
+
+                    if qc_flag:                                          
+                        ok_qty = qc_summary.get(op, {}).get(heat, 0.0)   
+                        if ok_qty <= 0:                                  
+                            continue                                     
+                        response[op][heat] = min(qty, ok_qty)             
+                    else:                                               
+                        response[op][heat] = qty
 
         return Response(response, status=status.HTTP_200_OK)
-    
+
+
+
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from .models import OpeningStockFG
+from .serializers import OpeningStockFGSerializer
+
+
+class OpeningStockFGView(APIView):
+    # GET - Get all records
+    def get(self, request):
+        try:
+            records = OpeningStockFG.objects.all().order_by("-id")
+            serializer = OpeningStockFGSerializer(records, many=True)
+
+            return Response({
+                "status": True,
+                "message": "Opening Stock FG records fetched successfully",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "status": False,
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    # POST - Create new record
+    def post(self, request):
+        try:
+            serializer = OpeningStockFGSerializer(data=request.data)
+
+            if serializer.is_valid():
+                serializer.save()
+
+                return Response({
+                    "status": True,
+                    "message": "Opening Stock FG created successfully",
+                    "data": serializer.data
+                }, status=status.HTTP_201_CREATED)
+
+            return Response({
+                "status": False,
+                "message": "Validation error",
+                "errors": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        except Exception as e:
+            return Response({
+                "status": False,
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    # PUT/PATCH - Update record
+    def put(self, request, pk):
+        try:
+            record = OpeningStockFG.objects.get(pk=pk)
+
+            serializer = OpeningStockFGSerializer(
+                record,
+                data=request.data
+            )
+
+            if serializer.is_valid():
+                serializer.save()
+
+                return Response({
+                    "status": True,
+                    "message": "Opening Stock FG updated successfully",
+                    "data": serializer.data
+                }, status=status.HTTP_200_OK)
+
+            return Response({
+                "status": False,
+                "message": "Validation error",
+                "errors": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        except OpeningStockFG.DoesNotExist:
+            return Response({
+                "status": False,
+                "message": "Opening Stock FG record not found"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        except Exception as e:
+            return Response({
+                "status": False,
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    # PATCH - Partial update
+    def patch(self, request, pk):
+        try:
+            record = OpeningStockFG.objects.get(pk=pk)
+
+            serializer = OpeningStockFGSerializer(
+                record,
+                data=request.data,
+                partial=True
+            )
+
+            if serializer.is_valid():
+                serializer.save()
+
+                return Response({
+                    "status": True,
+                    "message": "Opening Stock FG updated successfully",
+                    "data": serializer.data
+                }, status=status.HTTP_200_OK)
+
+            return Response({
+                "status": False,
+                "message": "Validation error",
+                "errors": serializer.errors
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        except OpeningStockFG.DoesNotExist:
+            return Response({
+                "status": False,
+                "message": "Opening Stock FG record not found"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        except Exception as e:
+            return Response({
+                "status": False,
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    # DELETE - Delete record
+    def delete(self, request, pk):
+        try:
+            record = OpeningStockFG.objects.get(pk=pk)
+            record.delete()
+
+            return Response({
+                "status": True,
+                "message": "Opening Stock FG deleted successfully"
+            }, status=status.HTTP_200_OK)
+
+        except OpeningStockFG.DoesNotExist:
+            return Response({
+                "status": False,
+                "message": "Opening Stock FG record not found"
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        except Exception as e:
+            return Response({
+                "status": False,
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

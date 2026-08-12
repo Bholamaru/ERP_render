@@ -711,3 +711,21 @@ class FGMovement(models.Model):
                 self.trn_no = 'FGM000001'
         
         super().save(*args, **kwargs)
+
+
+
+
+class OpeningStockFG(models.Model):
+    plant = models.CharField(max_length=300,blank=True,null=True)
+    tm_no = models.CharField(max_length=300,blank=True,null=True)
+    tm_date = models.DateField(blank=True,null=True)
+    item_code = models.CharField(max_length=500,blank=True,null=True)
+    part_code = models.CharField(max_length=500,blank=True,null=True)
+    heat_no = models.CharField(max_length=500,blank=True,null=True)
+    new_heat_no = models.CharField(max_length=500,blank=True,null=True)
+    ok_qty = models.DecimalField(max_digits=50,decimal_places=2,blank=True,null=True)
+    rework_qty = models.DecimalField(max_digits=50,decimal_places=2,blank=True,null=True)
+    reject_qty = models.DecimalField(max_digits=50,decimal_places=2,blank=True,null=True) 
+    rate= models.DecimalField(max_digits=50,decimal_places=2,blank=True,null=True)
+    remark_note = models.TextField(blank=True,null=True)
+    

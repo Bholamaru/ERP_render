@@ -915,3 +915,11 @@ class WipSerializer(serializers.ModelSerializer):
                 return self.get_prod_qty(obj)
         
         return 0
+
+
+class OpeningStockFGSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OpeningStockFG
+        fields = "__all__"
+
+

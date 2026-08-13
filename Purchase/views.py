@@ -2474,6 +2474,8 @@ class GetPOBySupplierAPIView(APIView):
                     "Supplier": po.Supplier,
                     "OutAndInPart": item.OutAndInPart,
                     "Qty": item.Qty,
+                    "ItemName":item.ItemName,
+                    "ItemDescription":item.ItemDescription
                 })
 
         serializer = PoSupplierFilterSerializer(result, many=True)

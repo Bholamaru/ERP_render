@@ -99,5 +99,6 @@ urlpatterns=router.urls+[
     path('profoma-invoice/', NewProfomaInvoiceAPIView.as_view(), name='profoma-invoice'),
     path('profoma-invoice/<int:pk>/',NewProfomaInvoiceAPIView.as_view(),name='profoma-invoice-detail'),
     path("generate-invoice-no/",  GenerateInvoiceNo.as_view(), name="generate-invoice-no"),
-    
+
+    path('heat/',HeatAPIView.as_view()),
 ]

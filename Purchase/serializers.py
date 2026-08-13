@@ -550,3 +550,5 @@ class PoSupplierFilterSerializer(serializers.Serializer):
     Supplier = serializers.CharField()
     OutAndInPart = serializers.CharField()
     Qty = serializers.CharField()
+    ItemName =serializers.CharField()
+    ItemDescription= serializers.CharField()

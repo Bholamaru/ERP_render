@@ -1140,27 +1140,247 @@ def safe_float(value):
         return 0.0
 
 
+# class ProductionGroupedByOperation(APIView):
+#     def get(self, request):
+#         item = request.query_params.get("item")
+#         parent_op = request.query_params.get("parent_op")
+#         prod_no = request.query_params.get("prod_no")
+
+#         entries = ProductionEntry.objects.all()
+
+#         # Search by ItemCode
+#         if item:
+#             entries = entries.filter(ItemCode__iexact=item)
+
+#         # Search by Parent Operation (10 -> 10|BPTOTO1001)
+#         if parent_op:
+#             entries = entries.filter(operation__startswith=parent_op)
+
+#         # Optional Production No filter
+#         if prod_no:
+#             entries = entries.filter(Prod_no=prod_no)
+
+#         if not entries.exists():
+#             return Response(
+#                 {
+#                     "message": "No production data found.",
+#                     "filters": {
+#                         "item": item,
+#                         "parent_op": parent_op,
+#                         "prod_no": prod_no,
+#                     },
+#                 },
+#                 status=status.HTTP_404_NOT_FOUND,
+#             )
+
+#         result = defaultdict(lambda: defaultdict(float))
+
+#         for entry in entries:
+#             operation = (entry.operation or "N/A").strip()
+
+#             # Take only first part of lot number
+#             lot = (entry.lot_no or "N/A").split("|")[0].strip()
+
+#             qty = safe_float(entry.prod_qty)
+
+#             result[operation][lot] += qty
+
+#         response = {
+#             operation: dict(lots)
+#             for operation, lots in result.items()
+#         }
+
+#         return Response(response, status=status.HTTP_200_OK)
+
+from Store.models import JobworkInwardChallanTable
+# class ProductionGroupedByOperation(APIView):
+#     def get(self, request):
+#         from django.db.models import Q
+
+#         item = request.query_params.get("item")
+#         parent_op = request.query_params.get("parent_op")
+#         prod_no = request.query_params.get("prod_no")
+
+#         entries = ProductionEntry.objects.all()
+
+#         # Search by ItemCode
+#         if item:
+#             entries = entries.filter(ItemCode__iexact=item)
+
+#         # Search by Parent Operation (10 -> 10|BPTOTO1001)
+#         if parent_op:
+#             entries = entries.filter(operation__startswith=parent_op)
+
+#         # Optional Production No filter
+#         if prod_no:
+#             entries = entries.filter(Prod_no=prod_no)
+
+#         # ---------------- Jobwork Inward Challan (NEW) ----------------
+#         # Production No is specific to ProductionEntry, so jobwork rows
+#         # are skipped when prod_no is given.
+#         if prod_no:
+#             jobwork_rows = JobworkInwardChallanTable.objects.none()
+#         else:
+#             jobwork_rows = JobworkInwardChallanTable.objects.exclude(
+#                 FGPartCode__isnull=True
+#             ).exclude(FGPartCode="")
+
+#             if item:
+#                 jobwork_rows = jobwork_rows.filter(
+#                     Q(ItemCode__istartswith=item) | Q(FGPartCode__icontains=item)
+#                 )
+
+#             if parent_op:
+#                 jobwork_rows = jobwork_rows.filter(
+#                     FGPartCode__startswith=parent_op
+#                 )
+
+#         if not entries.exists() and not jobwork_rows.exists():
+#             return Response(
+#                 {
+#                     "message": "No production data found.",
+#                     "filters": {
+#                         "item": item,
+#                         "parent_op": parent_op,
+#                         "prod_no": prod_no,
+#                     },
+#                 },
+#                 status=status.HTTP_404_NOT_FOUND,
+#             )
+
+#         result = defaultdict(lambda: defaultdict(float))
+
+#         for entry in entries:
+#             operation = (entry.operation or "N/A").strip()
+
+#             # Take only first part of lot number
+#             lot = (entry.lot_no or "N/A").split("|")[0].strip()
+
+#             qty = safe_float(entry.prod_qty)
+
+#             result[operation][lot] += qty
+
+#         # ---------------- Add Jobwork GRN qty (NEW) ----------------
+#         # FGPartCode: "30 | GR1FGFG1001 | GRINDING-1"
+#         # -> operation key "30|GR1FGFG1001" (same format as production)
+#         # Reuse an existing key if the same op + part code is already there
+#         # (case-insensitive), so quantities add up instead of splitting.
+#         existing_keys = {k.upper().replace(" ", ""): k for k in result.keys()}
+
+#         for row in jobwork_rows:
+#             parts = [p.strip() for p in (row.FGPartCode or "").split("|")]
+#             if len(parts) < 2 or not parts[0] or not parts[1]:
+#                 continue
+
+#             # extra safety for parent_op / item (startswith on op number)
+#             if parent_op and not parts[0].startswith(parent_op):
+#                 continue
+
+#             op_key = f"{parts[0]}|{parts[1]}"
+#             op_key = existing_keys.setdefault(op_key.upper(), op_key)
+
+#             heat = (row.HeatNo or "N/A").strip() or "N/A"
+#             result[op_key][heat] += safe_float(row.GRNQty)
+
+#         response = {
+#             operation: dict(lots)
+#             for operation, lots in result.items()
+#         }
+
+#         return Response(response, status=status.HTTP_200_OK)
+
+
+import re
+from collections import defaultdict
+from django.db.models import Q
+
+
 class ProductionGroupedByOperation(APIView):
     def get(self, request):
         item = request.query_params.get("item")
         parent_op = request.query_params.get("parent_op")
         prod_no = request.query_params.get("prod_no")
 
+        # ---------------- Resolve item (part_no / Part_Code) ----------------
+        search_codes = set()
+        if item:
+            item = item.strip()
+            search_codes.add(item)
+            for pn in ItemTable.objects.filter(
+                Q(Part_Code__iexact=item) | Q(part_no__iexact=item)
+            ).values_list("part_no", flat=True):
+                if pn:
+                    search_codes.add(pn.strip())
+        search_codes_upper = {c.upper() for c in search_codes}
+
+        # ---------------- Production ----------------
         entries = ProductionEntry.objects.all()
 
-        # Search by ItemCode
         if item:
-            entries = entries.filter(ItemCode__iexact=item)
+            prod_item_q = Q()
+            for code in search_codes:
+                prod_item_q |= Q(ItemCode__iexact=code)
+            entries = entries.filter(prod_item_q)
 
-        # Search by Parent Operation (10 -> 10|BPTOTO1001)
         if parent_op:
             entries = entries.filter(operation__startswith=parent_op)
 
-        # Optional Production No filter
         if prod_no:
             entries = entries.filter(Prod_no=prod_no)
 
-        if not entries.exists():
+        # ---------------- Jobwork Inward Challan ----------------
+        if prod_no:
+            jobwork_rows = JobworkInwardChallanTable.objects.none()
+        else:
+            jobwork_rows = JobworkInwardChallanTable.objects.exclude(
+                FGPartCode__isnull=True
+            ).exclude(FGPartCode="")
+
+            if item:
+                rough_q = Q()
+                for code in search_codes:
+                    rough_q |= Q(ItemCode__icontains=code)
+                jobwork_rows = jobwork_rows.filter(rough_q)
+
+            if parent_op:
+                jobwork_rows = jobwork_rows.filter(FGPartCode__startswith=parent_op)
+
+        result = defaultdict(lambda: defaultdict(float))
+
+        # ---------------- Production data (agar ho to) ----------------
+        for entry in entries:
+            operation = (entry.operation or "N/A").strip()
+            lot = (entry.lot_no or "N/A").split("|")[0].strip()
+            result[operation][lot] += safe_float(entry.prod_qty)
+
+        # ---------------- Jobwork data ----------------
+        existing_keys = {k.upper().replace(" ", ""): k for k in result.keys()}
+
+        for row in jobwork_rows:
+            # exact segment match: "FG1017 - COVER MOUNT K74A RH - F2D2030020"
+            if item:
+                segments = {
+                    s.strip().upper()
+                    for s in re.split(r"\s+-\s+", (row.ItemCode or ""))
+                }
+                if not (segments & search_codes_upper):
+                    continue
+
+            parts = [p.strip() for p in (row.FGPartCode or "").split("|")]
+            if len(parts) < 2 or not parts[0] or not parts[1]:
+                continue
+
+            if parent_op and not parts[0].startswith(parent_op):
+                continue
+
+            op_key = f"{parts[0]}|{parts[1]}"
+            op_key = existing_keys.setdefault(op_key.upper(), op_key)
+
+            heat = (row.HeatNo or "N/A").strip() or "N/A"
+            result[op_key][heat] += safe_float(row.GRNQty)
+
+        # production aur jobwork dono me kuch nahi mila
+        if not result:
             return Response(
                 {
                     "message": "No production data found.",
@@ -1173,23 +1393,7 @@ class ProductionGroupedByOperation(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        result = defaultdict(lambda: defaultdict(float))
-
-        for entry in entries:
-            operation = (entry.operation or "N/A").strip()
-
-            # Take only first part of lot number
-            lot = (entry.lot_no or "N/A").split("|")[0].strip()
-
-            qty = safe_float(entry.prod_qty)
-
-            result[operation][lot] += qty
-
-        response = {
-            operation: dict(lots)
-            for operation, lots in result.items()
-        }
-
+        response = {op: dict(lots) for op, lots in result.items()}
         return Response(response, status=status.HTTP_200_OK)
 
 

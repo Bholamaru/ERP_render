@@ -2604,7 +2604,7 @@ from rest_framework import status
 
 
 
-## In this api prod_qty can get through production+ InwardChallan
+## In this api prod_qty can get through production+ InwardChallan+JobworkInwardChallan
 from Quality.models import *
 def safe_float(value):
     try:
@@ -2634,10 +2634,24 @@ class WIPStockreport(APIView):
                 break
 
         # ---------------- Inward Challan Stock ----------------
-        inwards = InwardChallanTable.objects.filter(
-            Q(ItemDescription__startswith=rm_part)
-            | Q(ItemDescription__contains=f"Part: {part_no}")
-        )
+        # inwards = InwardChallanTable.objects.filter(
+        #     Q(ItemDescription__startswith=rm_part)
+        #     | Q(ItemDescription__contains=f"Part: {part_no}")
+        # )
+        from django.db.models import Q
+
+        inward_query = Q()
+
+        if rm_part:
+            inward_query |= Q(ItemDescription__startswith=rm_part)
+
+        if part_no:
+            inward_query |= Q(ItemDescription__contains=f"Part: {part_no}")
+
+        if inward_query:
+            inwards = InwardChallanTable.objects.filter(inward_query)
+        else:
+            inwards = InwardChallanTable.objects.none()
 
         for inward in inwards:
             item_desc = (inward.ItemDescription or "").strip()
@@ -2697,6 +2711,38 @@ class WIPStockreport(APIView):
             qc_summary[op][heat] += safe_float(qc.ok_qty)
 
         return qc_summary
+
+    # ==================================================================
+    # Jobwork (Subcon) GRN qty -> added to prod_qty, operation-wise
+    # FGPartCode format: "30 | GR1FGFG1001 | GRINDING-1"
+    # ==================================================================
+    def get_jobwork_grn_summary(self, fg_item):
+        part_no = (fg_item.part_no or "").strip().upper()
+        job_summary = defaultdict(lambda: defaultdict(float))
+
+        if not part_no:
+            return job_summary
+
+        rows = JobworkInwardChallanTable.objects.filter(
+            FGPartCode__icontains=part_no
+        )
+
+        for row in rows:
+            parts = [p.strip() for p in (row.FGPartCode or "").split("|")]
+            if len(parts) < 2:
+                continue
+
+            op = parts[0]                # "30"
+            bom_part_code = parts[1].upper()   # "GR1FGFG1001"
+
+            # make sure it really belongs to this FG part
+            if not op or not bom_part_code.endswith(part_no):
+                continue
+
+            heat = (row.HeatNo or "").strip()
+            job_summary[op][heat] += safe_float(row.GRNQty)
+
+        return job_summary
 
     
 
@@ -2843,6 +2889,7 @@ class WIPStockreport(APIView):
             # 👉 heat-summary-based op-wise quantities for THIS item
             operation_summary = self.get_operation_summary(item, bom_items)
             qc_summary = self.get_qc_summary(item) 
+            job_summary = self.get_jobwork_grn_summary(item)   # NEW
 
             for bom in bom_items:
                 if not bom.PartCode or not bom.OPNo:
@@ -2855,8 +2902,9 @@ class WIPStockreport(APIView):
                 wip_wt = float(bom.WipWt or 0)
 
                 heat_data = operation_summary.get(operation_number, {})
+                job_data = job_summary.get(operation_number, {}) 
 
-                if not heat_data:
+                if not heat_data and not job_data:
                     # no heat-summary qty for this operation -> subcon-only row
                     total = subcon_balance
                     totalwt = total * wip_wt
@@ -2879,9 +2927,10 @@ class WIPStockreport(APIView):
                         "subcon": subcon_balance,
                         "totalwt": totalwt
                     })
-                else:
-                    for heat_no, qty in heat_data.items():
-                        raw_qty = float(qty or 0)
+                else:                    
+                    for heat_no in set(heat_data.keys()) | set(job_data.keys()):
+                        raw_qty = float(heat_data.get(heat_no, 0) or 0) 
+                        job_qty = float(job_data.get(heat_no, 0) or 0)
 
                         # 👉 QC yes/no split (same rule as before)
                         if qc_flag:
@@ -2891,6 +2940,8 @@ class WIPStockreport(APIView):
                         else:
                             pending_qc = 0
                             prod_qty = raw_qty
+                            
+                        prod_qty += job_qty  
 
                         # rework / reject not available from heat summary (see NOTE #2)
                         rework = 0
@@ -4885,3 +4936,32 @@ class GenerateOpeningStockFGTMNumber(APIView):
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
+
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+from django.db.models import Prefetch
+
+class JobworkGRNGateEntryAPIView(APIView):
+
+    def get(self, request):
+
+        try:
+            queryset = GeneralDetails.objects.filter(
+                Type='jobworkGRN'
+            ).prefetch_related('ItemDetails').order_by('-id')
+
+            serializer = GeneralDetailsSerializer(queryset, many=True)
+
+            return Response({
+                "success": True,
+                "message": "Jobwork GRN Gate Entries fetched successfully",
+                "count": queryset.count(),
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            return Response({
+                "success": False,
+                "message": str(e)
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)

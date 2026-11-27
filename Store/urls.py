@@ -127,5 +127,9 @@ urlpatterns = [
         GenerateOpeningStockFGTMNumber.as_view(),
         name="generate-opening-stock-fg-tm-no"
     ),
-    
+    path(
+    'jobwork-grn-gate-entries/',
+    JobworkGRNGateEntryAPIView.as_view(),
+    name='jobwork-grn-gate-entries'
+    ),
 ]

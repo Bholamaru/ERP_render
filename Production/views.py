@@ -1289,7 +1289,6 @@ from Store.models import JobworkInwardChallanTable
 
 #         return Response(response, status=status.HTTP_200_OK)
 
-
 import re
 from collections import defaultdict
 from django.db.models import Q
@@ -1301,17 +1300,17 @@ class ProductionGroupedByOperation(APIView):
         parent_op = request.query_params.get("parent_op")
         prod_no = request.query_params.get("prod_no")
 
-        # ---------------- Resolve item (part_no / Part_Code) ----------------
+        # ---------------- Resolve item codes ----------------
         search_codes = set()
         if item:
             item = item.strip()
             search_codes.add(item)
-            for pn in ItemTable.objects.filter(
+            for pn, pc, nd in ItemTable.objects.filter(
                 Q(Part_Code__iexact=item) | Q(part_no__iexact=item)
-            ).values_list("part_no", flat=True):
-                if pn:
-                    search_codes.add(pn.strip())
-        search_codes_upper = {c.upper() for c in search_codes}
+            ).values_list("part_no", "Part_Code", "Name_Description"):
+                for v in (pn, pc, nd):
+                    if v and str(v).strip():
+                        search_codes.add(str(v).strip())
 
         # ---------------- Production ----------------
         entries = ProductionEntry.objects.all()
@@ -1328,11 +1327,20 @@ class ProductionGroupedByOperation(APIView):
         if prod_no:
             entries = entries.filter(Prod_no=prod_no)
 
+        entries = list(entries)
+
+        # production me mile ItemCode bhi jobwork search me jodo
+        if item:
+            for e in entries:
+                if e.ItemCode and e.ItemCode.strip():
+                    search_codes.add(e.ItemCode.strip())
+        search_codes_upper = {c.upper() for c in search_codes}
+
         # ---------------- Jobwork Inward Challan ----------------
         if prod_no:
-            jobwork_rows = JobworkInwardChallanTable.objects.none()
+            jobwork_rows = []
         else:
-            jobwork_rows = JobworkInwardChallanTable.objects.exclude(
+            qs = JobworkInwardChallanTable.objects.exclude(
                 FGPartCode__isnull=True
             ).exclude(FGPartCode="")
 
@@ -1340,24 +1348,25 @@ class ProductionGroupedByOperation(APIView):
                 rough_q = Q()
                 for code in search_codes:
                     rough_q |= Q(ItemCode__icontains=code)
-                jobwork_rows = jobwork_rows.filter(rough_q)
+                qs = qs.filter(rough_q)
 
             if parent_op:
-                jobwork_rows = jobwork_rows.filter(FGPartCode__startswith=parent_op)
+                qs = qs.filter(FGPartCode__startswith=parent_op)
+
+            jobwork_rows = list(qs)
 
         result = defaultdict(lambda: defaultdict(float))
 
-        # ---------------- Production data (agar ho to) ----------------
+        # ---------------- Production data ----------------
         for entry in entries:
             operation = (entry.operation or "N/A").strip()
             lot = (entry.lot_no or "N/A").split("|")[0].strip()
             result[operation][lot] += safe_float(entry.prod_qty)
 
-        # ---------------- Jobwork data ----------------
+        # ---------------- Jobwork data (hamesha add) ----------------
         existing_keys = {k.upper().replace(" ", ""): k for k in result.keys()}
 
         for row in jobwork_rows:
-            # exact segment match: "FG1017 - COVER MOUNT K74A RH - F2D2030020"
             if item:
                 segments = {
                     s.strip().upper()
@@ -1379,7 +1388,6 @@ class ProductionGroupedByOperation(APIView):
             heat = (row.HeatNo or "N/A").strip() or "N/A"
             result[op_key][heat] += safe_float(row.GRNQty)
 
-        # production aur jobwork dono me kuch nahi mila
         if not result:
             return Response(
                 {
@@ -1395,7 +1403,6 @@ class ProductionGroupedByOperation(APIView):
 
         response = {op: dict(lots) for op, lots in result.items()}
         return Response(response, status=status.HTTP_200_OK)
-
 
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt

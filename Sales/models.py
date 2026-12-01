@@ -711,3 +711,26 @@ class NewProfomaInvoiceItemDetails(models.Model):
     po_qty = models.CharField(max_length=200,blank=True,null=True)
     bal_qty = models.CharField(max_length=200,blank=True,null=True)
     invoice_qty = models.CharField(max_length=200,blank=True,null=True)
+
+
+
+
+## Stock deduction model from onwardchallan to inwardchallan,production-entry,newgrnlist
+class OnwardStockAllocation(models.Model):
+    SOURCE_CHOICES = [
+        ("GRN", "GRN"),
+        ("JOBWORK", "Jobwork"),
+        ("PRODUCTION", "Production"),
+    ]
+
+    onward_item = models.ForeignKey(
+        OnwardChallanItem,
+        related_name="stock_allocations",
+        on_delete=models.CASCADE
+    )
+
+    source = models.CharField(max_length=20, choices=SOURCE_CHOICES)
+    source_id = models.PositiveIntegerField()
+    quantity = models.DecimalField(max_digits=12, decimal_places=2)
+
+    created_at = models.DateTimeField(auto_now_add=True)

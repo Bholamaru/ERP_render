@@ -729,3 +729,4 @@ class OpeningStockFG(models.Model):
     rate= models.DecimalField(max_digits=50,decimal_places=2,blank=True,null=True)
     remark_note = models.TextField(blank=True,null=True)
     
+

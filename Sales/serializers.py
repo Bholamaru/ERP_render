@@ -66,73 +66,75 @@ class OnwardChallanItemSerializer(serializers.ModelSerializer):
         validated_data.pop("stock", None)  
         return OnwardChallanItem.objects.create(**validated_data)
 
-from Store.models import NewGrnList
-from decimal import Decimal
-class OnwardChallanSerializer(serializers.ModelSerializer):
-    items = OnwardChallanItemSerializer(many=True)
 
-    class Meta:
-        model  = onwardchallan
-        fields = [
-            "challan_no", "challan_date", "challan_time",
-            "DC_no", "Transport_name", "vehical_no",
-            "Estimated_value", "DC_date", "EWay_bill_no",
-            "eway_bill_date", "rev_charges", "rec_ch_amt",
-            "Eway_bill_Qty", "remarks", "plant", "series",
-            "vender", "items","id"
-        ]
+
+# from Store.models import NewGrnList
+# from decimal import Decimal
+# class OnwardChallanSerializer(serializers.ModelSerializer):
+#     items = OnwardChallanItemSerializer(many=True)
+
+#     class Meta:
+#         model  = onwardchallan
+#         fields = [
+#             "challan_no", "challan_date", "challan_time",
+#             "DC_no", "Transport_name", "vehical_no",
+#             "Estimated_value", "DC_date", "EWay_bill_no",
+#             "eway_bill_date", "rev_charges", "rec_ch_amt",
+#             "Eway_bill_Qty", "remarks", "plant", "series",
+#             "vender", "items","id"
+#         ]
 
     
-    def create(self, validated_data):
-        items_data = validated_data.pop("items", [])
-        challan = onwardchallan.objects.create(**validated_data)
+#     def create(self, validated_data):
+#         items_data = validated_data.pop("items", [])
+#         challan = onwardchallan.objects.create(**validated_data)
 
-        for item_data in items_data:
-            item = OnwardChallanItem.objects.create(challan=challan, **item_data)
-            # Subtract qtyNo from GRNQty
-            store = item.store.strip()
-            qty = Decimal(item.qtyNo or 0)
-            grn_items = NewGrnList.objects.filter(HeatNo__iexact=store)
-            for grn_item in grn_items:
-                current_qty = Decimal(grn_item.GrnQty or 0)
-                grn_item.GrnQty = max(current_qty - qty, Decimal(0))
-                grn_item.save(update_fields=["GrnQty"])
-                print(f"✅ GRN {grn_item.id} updated: {current_qty} → {grn_item.GrnQty}")
+#         for item_data in items_data:
+#             item = OnwardChallanItem.objects.create(challan=challan, **item_data)
+#             # Subtract qtyNo from GRNQty
+#             store = item.store.strip()
+#             qty = Decimal(item.qtyNo or 0)
+#             grn_items = NewGrnList.objects.filter(HeatNo__iexact=store)
+#             for grn_item in grn_items:
+#                 current_qty = Decimal(grn_item.GrnQty or 0)
+#                 grn_item.GrnQty = max(current_qty - qty, Decimal(0))
+#                 grn_item.save(update_fields=["GrnQty"])
+#                 print(f"✅ GRN {grn_item.id} updated: {current_qty} → {grn_item.GrnQty}")
 
-        return challan
+#         return challan
 
-    def update(self, instance, validated_data):
-        items_data = validated_data.pop("items", [])
-        # Update challan fields
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
-        instance.save()
+#     def update(self, instance, validated_data):
+#         items_data = validated_data.pop("items", [])
+#         # Update challan fields
+#         for attr, value in validated_data.items():
+#             setattr(instance, attr, value)
+#         instance.save()
 
-        # Delete old items and restore their qty to GRN
-        old_items = OnwardChallanItem.objects.filter(challan=instance)
-        for old_item in old_items:
-            store = old_item.store.strip()
-            qty = Decimal(old_item.qtyNo or 0)
-            grn_items = NewGrnList.objects.filter(HeatNo__iexact=store)
-            for grn_item in grn_items:
-                grn_item.GrnQty = Decimal(grn_item.GrnQty or 0) + qty
-                grn_item.save(update_fields=["GrnQty"])
-                print(f"♻️ GRN {grn_item.id} restored: +{qty}")
-        old_items.delete()
+#         # Delete old items and restore their qty to GRN
+#         old_items = OnwardChallanItem.objects.filter(challan=instance)
+#         for old_item in old_items:
+#             store = old_item.store.strip()
+#             qty = Decimal(old_item.qtyNo or 0)
+#             grn_items = NewGrnList.objects.filter(HeatNo__iexact=store)
+#             for grn_item in grn_items:
+#                 grn_item.GrnQty = Decimal(grn_item.GrnQty or 0) + qty
+#                 grn_item.save(update_fields=["GrnQty"])
+#                 print(f"♻️ GRN {grn_item.id} restored: +{qty}")
+#         old_items.delete()
 
-        # Create new items and subtract qtyNo
-        for item_data in items_data:
-            item = OnwardChallanItem.objects.create(challan=instance, **item_data)
-            store = item.store.strip()
-            qty = Decimal(item.qtyNo or 0)
-            grn_items = NewGrnList.objects.filter(HeatNo__iexact=store)
-            for grn_item in grn_items:
-                current_qty = Decimal(grn_item.GrnQty or 0)
-                grn_item.GrnQty = max(current_qty - qty, Decimal(0))
-                grn_item.save(update_fields=["GrnQty"])
-                print(f"✅ GRN {grn_item.id} updated: {current_qty} → {grn_item.GrnQty}")
+#         # Create new items and subtract qtyNo
+#         for item_data in items_data:
+#             item = OnwardChallanItem.objects.create(challan=instance, **item_data)
+#             store = item.store.strip()
+#             qty = Decimal(item.qtyNo or 0)
+#             grn_items = NewGrnList.objects.filter(HeatNo__iexact=store)
+#             for grn_item in grn_items:
+#                 current_qty = Decimal(grn_item.GrnQty or 0)
+#                 grn_item.GrnQty = max(current_qty - qty, Decimal(0))
+#                 grn_item.save(update_fields=["GrnQty"])
+#                 print(f"✅ GRN {grn_item.id} updated: {current_qty} → {grn_item.GrnQty}")
 
-        return instance
+#         return instance
 
 
     # def create(self, validated_data):
@@ -142,6 +144,83 @@ class OnwardChallanSerializer(serializers.ModelSerializer):
     #         OnwardChallanItem(challan=challan, **item) for item in items_data
     #     ])
     #     return challan
+
+
+
+
+from Sales.utils import deduct_onward_stock, restore_onward_stock
+from django.db import transaction
+from rest_framework import serializers
+
+
+class OnwardChallanSerializer(serializers.ModelSerializer):
+    items = OnwardChallanItemSerializer(many=True)
+
+    class Meta:
+        model = onwardchallan
+        fields = [
+            "challan_no", "challan_date", "challan_time",
+            "DC_no", "Transport_name", "vehical_no",
+            "Estimated_value", "DC_date", "EWay_bill_no",
+            "eway_bill_date", "rev_charges", "rec_ch_amt",
+            "Eway_bill_Qty", "remarks", "plant", "series",
+            "vender", "items", "id"
+        ]
+
+    # CREATE ONWARD CHALLAN
+    @transaction.atomic
+    def create(self, validated_data):
+        items_data = validated_data.pop("items", [])
+
+        challan = onwardchallan.objects.create(**validated_data)
+
+        for item_data in items_data:
+
+            item = OnwardChallanItem.objects.create(
+                challan=challan,
+                **item_data
+            )
+
+            # Deduct stock: GRN → Jobwork → Production
+            deduct_onward_stock(item)
+
+        return challan
+
+    # UPDATE ONWARD CHALLAN
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop("items", [])
+
+        # STEP 1: Restore old stock
+        old_items = OnwardChallanItem.objects.filter(
+            challan=instance
+        )
+
+        for old_item in old_items:
+            restore_onward_stock(old_item)
+
+        # STEP 2: Delete old items
+        old_items.delete()
+
+        # STEP 3: Update challan fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        instance.save()
+
+        # STEP 4: Create new items and deduct stock
+        for item_data in items_data:
+
+            item = OnwardChallanItem.objects.create(
+                challan=instance,
+                **item_data
+            )
+
+            deduct_onward_stock(item)
+
+        return instance
+
+
 
 
 

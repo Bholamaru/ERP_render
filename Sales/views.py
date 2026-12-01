@@ -2524,162 +2524,588 @@ def safe_float(value):
         return 0.0
 
 
-class HeatAPIView(APIView):
-    def get_qc_summary(self, fg_item):
+# class HeatAPIView(APIView):
+#     def get_qc_summary(self, fg_item):
 
-        part_no = fg_item.part_no
+#         part_no = fg_item.part_no
 
-        qc_summary = defaultdict(
-            lambda: defaultdict(float)
-        )
+#         qc_summary = defaultdict(
+#             lambda: defaultdict(float)
+#         )
 
-        qc_infos = InwardtestQCinfo.objects.filter(
-            Q(item__icontains=part_no)
-        )
+#         qc_infos = InwardtestQCinfo.objects.filter(
+#             Q(item__icontains=part_no)
+#         )
 
-        for qc in qc_infos:
+#         for qc in qc_infos:
 
-            raw_op = (
-                qc.opno or ""
-            ).strip()
+#             raw_op = (
+#                 qc.opno or ""
+#             ).strip()
 
-            if not raw_op:
-                continue
+#             if not raw_op:
+#                 continue
 
             
 
-            operation_no = (
-                raw_op
-                .split("|")[0]
-                .strip()
-            )
+#             operation_no = (
+#                 raw_op
+#                 .split("|")[0]
+#                 .strip()
+#             )
 
-            match = re.search(
-                r"\d+",
-                operation_no
-            )
+#             match = re.search(
+#                 r"\d+",
+#                 operation_no
+#             )
+
+#             if not match:
+#                 continue
+
+#             operation_no = match.group(0)
+
+#             heat = (
+#                 qc.heat_no or ""
+#             ).strip()
+
+#             if not heat:
+#                 continue
+
+#             qc_summary[
+#                 operation_no
+#             ][heat] += safe_float(
+#                 qc.ok_qty
+#             )
+
+#         return qc_summary
+
+
+#     def get_operation_number(self, operation):
+
+#         if not operation:
+#             return None
+
+#         operation = str(operation).strip()
+
+#         operation = operation.split("|")[0].strip()
+
+#         match = re.search(
+#             r"\d+",
+#             operation
+#         )
+
+#         if match:
+#             return match.group(0)
+
+#         return None
+
+#     def get_bom_operation_key(
+#         self,
+#         bom_items,
+#         operation_no
+#     ):
+
+#         if not operation_no:
+#             return None
+
+#         for bom in bom_items:
+
+#             bom_operation = str(
+#                 bom.OPNo or ""
+#             ).strip()
+
+#             if not bom_operation:
+#                 continue
+
+#             bom_operation_no = (
+#                 self.get_operation_number(
+#                     bom_operation
+#                 )
+#             )
+
+#             if bom_operation_no == operation_no:
+
+#                 return bom_operation
+
+#         return None
+
+
+#     def get(self, request):
+
+#         search = request.query_params.get(
+#             "part_no",
+#             ""
+#         ).strip()
+
+
+#         if not search:
+
+#             return Response(
+#                 {
+#                     "error": "part_no is required"
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         try:
+
+#             fg_item = (
+#                 ItemTable.objects
+#                 .prefetch_related(
+#                     "bom_items"
+#                 )
+#                 .get(
+#                     Q(
+#                         part_no__iexact=search
+#                     )
+#                     |
+#                     Q(
+#                         Part_Code__iexact=search
+#                     )
+#                     |
+#                     Q(
+#                         Name_Description__iexact=search
+#                     )
+#                 )
+#             )
+
+#         except ItemTable.DoesNotExist:
+
+#             return Response(
+#                 {
+#                     "error": "FG Part not found"
+#                 },
+#                 status=status.HTTP_404_NOT_FOUND
+#             )
+
+#         except ItemTable.MultipleObjectsReturned:
+
+#             return Response(
+#                 {
+#                     "error": (
+#                         "Multiple FG items found. "
+#                         "Search using unique value."
+#                     )
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         part_no = fg_item.part_no
+
+
+#         bom_items = list(
+#             BOMItem.objects
+#             .filter(
+#                 item=fg_item
+#             )
+#             .order_by(
+#                 "OPNo"
+#             )
+#         )
+
+#         if not bom_items:
+
+#             return Response(
+#                 {},
+#                 status=status.HTTP_200_OK
+#             )
+
+#         rm_part = None
+
+#         for bom in bom_items:
+
+#             operation_no = (
+#                 self.get_operation_number(
+#                     bom.OPNo
+#                 )
+#             )
+
+#             if operation_no == "10":
+
+#                 rm_part = bom.BomPartCode
+
+#                 break
+
+
+#         operation_summary = defaultdict(
+#             lambda: defaultdict(float)
+#         )
+
+#         inward_filter = Q()
+
+#         if rm_part:
+
+#             inward_filter |= Q(
+#                 ItemDescription__startswith=rm_part
+#             )
+
+#         inward_filter |= Q(
+#             ItemDescription__contains=(
+#                 f"Part: {part_no}"
+#             )
+#         )
+
+#         inwards = (
+#             InwardChallanTable.objects
+#             .filter(
+#                 inward_filter
+#             )
+#         )
+
+#         for inward in inwards:
+
+#             item_desc = (
+#                 inward.ItemDescription or ""
+#             ).strip()
+
+#             operation_no = None
+
+#             if (
+#                 rm_part
+#                 and
+#                 item_desc.startswith(
+#                     rm_part
+#                 )
+#             ):
+
+#                 raw_op = (
+#                     inward.opno or ""
+#                 ).strip()
+
+#                 if not raw_op:
+#                     continue
+
+ 
+#                 match = re.search(
+#                     r"OP\s*:?\s*(\d+)",
+#                     raw_op,
+#                     re.IGNORECASE
+#                 )
+
+#                 if match:
+
+#                     operation_no = (
+#                         match.group(1)
+#                     )
+
+#                 else:
+
+#                     operation_no = (
+#                         self.get_operation_number(
+#                             raw_op
+#                         )
+#                     )
+
+#             elif (
+#                 f"Part: {part_no}"
+#                 in item_desc
+#             ):
+
+#                 match = re.search(
+#                     r"Op:\s*OP:(\d+)",
+#                     item_desc,
+#                     re.IGNORECASE
+#                 )
+
+#                 if match:
+
+#                     operation_no = (
+#                         match.group(1)
+#                     )
+
+#             if not operation_no:
+#                 continue
+
+#             operation_key = (
+#                 self.get_bom_operation_key(
+#                     bom_items,
+#                     operation_no
+#                 )
+#             )
+
+#             if not operation_key:
+#                 continue
+
+
+#             heat = (
+#                 inward.heat_no or ""
+#             ).strip()
+
+#             if not heat:
+#                 continue
+
+#             qty = safe_float(
+#                 inward.ChallanQty
+#             )
+
+#             operation_summary[
+#                 operation_key
+#             ][heat] += qty
+
+
+#         productions = (
+#             ProductionEntry.objects
+#             .filter(
+#                 Q(
+#                     ItemCode=part_no
+#                 )
+#                 |
+#                 Q(
+#                     item__icontains=part_no
+#                 )
+#             )
+#         )
+
+#         for prod in productions:
+
+
+#             operation_key = (
+#                 prod.operation or ""
+#             ).strip()
+
+#             if not operation_key:
+#                 continue
+
+#             operation_no = (
+#                 self.get_operation_number(
+#                     operation_key
+#                 )
+#             )
+
+#             if not operation_no:
+#                 continue
+
+#             bom_operation_key = (
+#                 self.get_bom_operation_key(
+#                     bom_items,
+#                     operation_no
+#                 )
+#             )
+
+#             if not bom_operation_key:
+#                 continue
+
+#             operation_key = operation_key
+
+
+#             heat = (
+#                 prod.lot_no or ""
+#             ).split("|")[0].strip()
+
+#             if not heat:
+#                 continue
+
+ 
+#             qty = safe_float(
+#                 prod.prod_qty
+#             )
+
+#             operation_summary[
+#                 operation_key
+#             ][heat] += qty
+
+
+#         qc_summary = (
+#             self.get_qc_summary(
+#                 fg_item
+#             )
+#         )
+
+ 
+#         response = {}
+
+ 
+#         for operation_key, heat_data in (
+#             operation_summary.items()
+#         ):
+
+#             if not heat_data:
+#                 continue
+
+
+#             operation_no = (
+#                 self.get_operation_number(
+#                     operation_key
+#                 )
+#             )
+
+#             if not operation_no:
+#                 continue
+
+
+#             matching_bom = None
+
+#             for bom in bom_items:
+
+#                 bom_operation_key = str(
+#                     bom.OPNo or ""
+#                 ).strip()
+
+#                 bom_operation_no = (
+#                     self.get_operation_number(
+#                         bom_operation_key
+#                     )
+#                 )
+
+#                 if (
+#                     bom_operation_no
+#                     == operation_no
+#                 ):
+
+#                     matching_bom = bom
+
+#                     break
+
+#             if not matching_bom:
+#                 continue
+
+ 
+#             qc_flag = bool(
+#                 getattr(
+#                     matching_bom,
+#                     "QC",
+#                     False
+#                 )
+#             )
+
+    
+#             if qc_flag:
+
+#                 for heat, qty in (
+#                     heat_data.items()
+#                 ):
+
+#                     ok_qty = (
+#                         qc_summary
+#                         .get(
+#                             operation_no,
+#                             {}
+#                         )
+#                         .get(
+#                             heat,
+#                             0.0
+#                         )
+#                     )
+
+ 
+#                     if ok_qty <= 0:
+#                         continue
+
+  
+#                     response.setdefault(
+#                         operation_key,
+#                         {}
+#                     )
+
+#                     response[
+#                         operation_key
+#                     ][heat] = min(
+#                         qty,
+#                         ok_qty
+#                     )
+
+#             else:
+
+#                 response[
+#                     operation_key
+#                 ] = dict(
+#                     heat_data
+#                 )
+
+
+#         return Response(
+#             response,
+#             status=status.HTTP_200_OK
+#         )
+
+
+
+# New API stock = production-entry+inwardtestQC+inwardchallan+jobworkInwardChallan
+class HeatAPIView(APIView):
+
+    def get_qc_summary(self, fg_item):
+        part_no = fg_item.part_no
+        qc_summary = defaultdict(lambda: defaultdict(float))
+
+        qc_infos = InwardtestQCinfo.objects.filter(
+            item__icontains=part_no
+        )
+
+        for qc in qc_infos:
+            raw_op = (qc.opno or "").strip()
+            if not raw_op:
+                continue
+
+            operation_no = raw_op.split("|")[0].strip()
+            match = re.search(r"\d+", operation_no)
 
             if not match:
                 continue
 
             operation_no = match.group(0)
-
-            heat = (
-                qc.heat_no or ""
-            ).strip()
+            heat = (qc.heat_no or "").strip()
 
             if not heat:
                 continue
 
-            qc_summary[
-                operation_no
-            ][heat] += safe_float(
-                qc.ok_qty
-            )
+            qc_summary[operation_no][heat] += safe_float(qc.ok_qty)
 
         return qc_summary
 
-
     def get_operation_number(self, operation):
-
         if not operation:
             return None
 
-        operation = str(operation).strip()
+        operation = str(operation).strip().split("|")[0].strip()
+        match = re.search(r"\d+", operation)
 
-        operation = operation.split("|")[0].strip()
+        return match.group(0) if match else None
 
-        match = re.search(
-            r"\d+",
-            operation
-        )
-
-        if match:
-            return match.group(0)
-
-        return None
-
-    def get_bom_operation_key(
-        self,
-        bom_items,
-        operation_no
-    ):
-
+    def get_bom_operation_key(self, bom_items, operation_no):
         if not operation_no:
             return None
 
         for bom in bom_items:
-
-            bom_operation = str(
-                bom.OPNo or ""
-            ).strip()
+            bom_operation = str(bom.OPNo or "").strip()
 
             if not bom_operation:
                 continue
 
-            bom_operation_no = (
-                self.get_operation_number(
-                    bom_operation
-                )
-            )
+            bom_operation_no = self.get_operation_number(bom_operation)
 
             if bom_operation_no == operation_no:
-
                 return bom_operation
 
         return None
 
-
     def get(self, request):
 
-        search = request.query_params.get(
-            "part_no",
-            ""
-        ).strip()
-
+        search = request.query_params.get("part_no", "").strip()
 
         if not search:
-
             return Response(
-                {
-                    "error": "part_no is required"
-                },
+                {"error": "part_no is required"},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
         try:
-
             fg_item = (
                 ItemTable.objects
-                .prefetch_related(
-                    "bom_items"
-                )
+                .prefetch_related("bom_items")
                 .get(
-                    Q(
-                        part_no__iexact=search
-                    )
-                    |
-                    Q(
-                        Part_Code__iexact=search
-                    )
-                    |
-                    Q(
-                        Name_Description__iexact=search
-                    )
+                    Q(part_no__iexact=search) |
+                    Q(Part_Code__iexact=search) |
+                    Q(Name_Description__iexact=search)
                 )
             )
 
         except ItemTable.DoesNotExist:
-
             return Response(
-                {
-                    "error": "FG Part not found"
-                },
+                {"error": "FG Part not found"},
                 status=status.HTTP_404_NOT_FOUND
             )
 
         except ItemTable.MultipleObjectsReturned:
-
             return Response(
                 {
                     "error": (
@@ -2692,90 +3118,63 @@ class HeatAPIView(APIView):
 
         part_no = fg_item.part_no
 
-
         bom_items = list(
             BOMItem.objects
-            .filter(
-                item=fg_item
-            )
-            .order_by(
-                "OPNo"
-            )
+            .filter(item=fg_item)
+            .order_by("OPNo")
         )
 
         if not bom_items:
+            return Response({}, status=status.HTTP_200_OK)
 
-            return Response(
-                {},
-                status=status.HTTP_200_OK
-            )
+        # =====================================
+        # FIND RM PART FROM OPERATION 10
+        # =====================================
 
         rm_part = None
 
         for bom in bom_items:
-
-            operation_no = (
-                self.get_operation_number(
-                    bom.OPNo
-                )
-            )
+            operation_no = self.get_operation_number(bom.OPNo)
 
             if operation_no == "10":
-
                 rm_part = bom.BomPartCode
-
                 break
 
+        # =====================================
+        # COMMON OPERATION + HEAT SUMMARY
+        # =====================================
 
-        operation_summary = defaultdict(
-            lambda: defaultdict(float)
-        )
+        operation_summary = defaultdict(lambda: defaultdict(float))
+
+        # =====================================
+        # 1. INWARD CHALLAN QUANTITY
+        # =====================================
 
         inward_filter = Q()
 
         if rm_part:
-
             inward_filter |= Q(
                 ItemDescription__startswith=rm_part
             )
 
         inward_filter |= Q(
-            ItemDescription__contains=(
-                f"Part: {part_no}"
-            )
+            ItemDescription__contains=f"Part: {part_no}"
         )
 
-        inwards = (
-            InwardChallanTable.objects
-            .filter(
-                inward_filter
-            )
-        )
+        inwards = InwardChallanTable.objects.filter(inward_filter)
 
         for inward in inwards:
 
-            item_desc = (
-                inward.ItemDescription or ""
-            ).strip()
-
+            item_desc = (inward.ItemDescription or "").strip()
             operation_no = None
 
-            if (
-                rm_part
-                and
-                item_desc.startswith(
-                    rm_part
-                )
-            ):
+            if rm_part and item_desc.startswith(rm_part):
 
-                raw_op = (
-                    inward.opno or ""
-                ).strip()
+                raw_op = (inward.opno or "").strip()
 
                 if not raw_op:
                     continue
 
- 
                 match = re.search(
                     r"OP\s*:?\s*(\d+)",
                     raw_op,
@@ -2783,23 +3182,11 @@ class HeatAPIView(APIView):
                 )
 
                 if match:
-
-                    operation_no = (
-                        match.group(1)
-                    )
-
+                    operation_no = match.group(1)
                 else:
+                    operation_no = self.get_operation_number(raw_op)
 
-                    operation_no = (
-                        self.get_operation_number(
-                            raw_op
-                        )
-                    )
-
-            elif (
-                f"Part: {part_no}"
-                in item_desc
-            ):
+            elif f"Part: {part_no}" in item_desc:
 
                 match = re.search(
                     r"Op:\s*OP:(\d+)",
@@ -2808,210 +3195,177 @@ class HeatAPIView(APIView):
                 )
 
                 if match:
-
-                    operation_no = (
-                        match.group(1)
-                    )
+                    operation_no = match.group(1)
 
             if not operation_no:
                 continue
 
-            operation_key = (
-                self.get_bom_operation_key(
-                    bom_items,
-                    operation_no
-                )
+            operation_key = self.get_bom_operation_key(
+                bom_items, operation_no
             )
 
             if not operation_key:
                 continue
 
-
-            heat = (
-                inward.heat_no or ""
-            ).strip()
+            heat = (inward.heat_no or "").strip()
 
             if not heat:
                 continue
 
-            qty = safe_float(
-                inward.ChallanQty
-            )
+            qty = safe_float(inward.ChallanQty)
 
-            operation_summary[
-                operation_key
-            ][heat] += qty
+            operation_summary[operation_key][heat] += qty
 
+        # =====================================
+        # 2. PRODUCTION ENTRY QUANTITY
+        # =====================================
 
-        productions = (
-            ProductionEntry.objects
-            .filter(
-                Q(
-                    ItemCode=part_no
-                )
-                |
-                Q(
-                    item__icontains=part_no
-                )
-            )
+        productions = ProductionEntry.objects.filter(
+            Q(ItemCode=part_no) |
+            Q(item__icontains=part_no)
         )
 
         for prod in productions:
 
-
-            operation_key = (
-                prod.operation or ""
-            ).strip()
+            operation_key = (prod.operation or "").strip()
 
             if not operation_key:
                 continue
 
-            operation_no = (
-                self.get_operation_number(
-                    operation_key
-                )
-            )
+            operation_no = self.get_operation_number(operation_key)
 
             if not operation_no:
                 continue
 
-            bom_operation_key = (
-                self.get_bom_operation_key(
-                    bom_items,
-                    operation_no
-                )
+            bom_operation_key = self.get_bom_operation_key(
+                bom_items, operation_no
             )
 
             if not bom_operation_key:
                 continue
 
-            operation_key = operation_key
-
-
-            heat = (
-                prod.lot_no or ""
-            ).split("|")[0].strip()
+            heat = (prod.lot_no or "").split("|")[0].strip()
 
             if not heat:
                 continue
 
- 
-            qty = safe_float(
-                prod.prod_qty
-            )
+            qty = safe_float(prod.prod_qty)
 
-            operation_summary[
-                operation_key
-            ][heat] += qty
+            operation_summary[operation_key][heat] += qty
 
+        # =====================================
+        # 3. JOBWORK INWARD GRN QUANTITY
+        # =====================================
 
-        qc_summary = (
-            self.get_qc_summary(
-                fg_item
-            )
+        # =====================================
+        # 3. JOBWORK INWARD GRN QUANTITY
+        # =====================================
+
+        jobwork_inwards = JobworkInwardChallanTable.objects.filter(
+            ItemCode__icontains=part_no
         )
 
- 
-        response = {}
+        for jobwork in jobwork_inwards:
 
- 
-        for operation_key, heat_data in (
-            operation_summary.items()
-        ):
-
-            if not heat_data:
-                continue
-
-
-            operation_no = (
-                self.get_operation_number(
-                    operation_key
-                )
+            operation_no = self.get_operation_number(
+                jobwork.FGPartCode
             )
 
             if not operation_no:
                 continue
 
+            # Find existing operation key first
+            operation_key = next(
+                (
+                    key for key in operation_summary.keys()
+                    if self.get_operation_number(key) == operation_no
+                ),
+                None
+            )
+
+            # Otherwise get operation key from BOM
+            if not operation_key:
+                operation_key = self.get_bom_operation_key(
+                    bom_items, operation_no
+                )
+
+            if not operation_key:
+                continue
+
+            heat = (jobwork.HeatNo or "").strip()
+
+            if not heat:
+                continue
+
+            qty = safe_float(jobwork.GRNQty)
+
+            if qty <= 0:
+                continue
+
+            # Add to existing operation + heat
+            operation_summary[operation_key][heat] += qty
+        # =====================================
+        # 4. QC APPROVED QUANTITY
+        # =====================================
+
+        qc_summary = self.get_qc_summary(fg_item)
+
+        # =====================================
+        # 5. FINAL RESPONSE
+        # =====================================
+
+        response = {}
+
+        for operation_key, heat_data in operation_summary.items():
+
+            if not heat_data:
+                continue
+
+            operation_no = self.get_operation_number(operation_key)
+
+            if not operation_no:
+                continue
 
             matching_bom = None
 
             for bom in bom_items:
 
-                bom_operation_key = str(
-                    bom.OPNo or ""
-                ).strip()
+                bom_operation_key = str(bom.OPNo or "").strip()
 
-                bom_operation_no = (
-                    self.get_operation_number(
-                        bom_operation_key
-                    )
+                bom_operation_no = self.get_operation_number(
+                    bom_operation_key
                 )
 
-                if (
-                    bom_operation_no
-                    == operation_no
-                ):
-
+                if bom_operation_no == operation_no:
                     matching_bom = bom
-
                     break
 
             if not matching_bom:
                 continue
 
- 
-            qc_flag = bool(
-                getattr(
-                    matching_bom,
-                    "QC",
-                    False
-                )
-            )
+            qc_flag = bool(getattr(matching_bom, "QC", False))
 
-    
             if qc_flag:
 
-                for heat, qty in (
-                    heat_data.items()
-                ):
+                for heat, qty in heat_data.items():
 
                     ok_qty = (
                         qc_summary
-                        .get(
-                            operation_no,
-                            {}
-                        )
-                        .get(
-                            heat,
-                            0.0
-                        )
+                        .get(operation_no, {})
+                        .get(heat, 0.0)
                     )
 
- 
                     if ok_qty <= 0:
                         continue
 
-  
-                    response.setdefault(
-                        operation_key,
-                        {}
-                    )
+                    response.setdefault(operation_key, {})
 
-                    response[
-                        operation_key
-                    ][heat] = min(
-                        qty,
-                        ok_qty
+                    response[operation_key][heat] = min(
+                        qty, ok_qty
                     )
 
             else:
-
-                response[
-                    operation_key
-                ] = dict(
-                    heat_data
-                )
-
+                response[operation_key] = dict(heat_data)
 
         return Response(
             response,

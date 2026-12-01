@@ -200,3 +200,147 @@ def create_invoice_no():
             return invoice_no
 
     raise ValueError("No available Invoice numbers left for current financial year")
+
+
+
+
+
+
+from Store.models import JobworkInwardChallan,JobworkInwardChallanTable,NewGrnList
+from Production.models import ProductionEntry
+from .models import OnwardStockAllocation
+from decimal import Decimal
+from django.db import transaction
+from django.core.exceptions import ValidationError
+from django.db.models import F
+
+
+def deduct_onward_stock(item):
+    required_qty = Decimal(item.qtyNo)
+    remaining_qty = required_qty
+
+    # 1. NewGrnList
+    grn_items = NewGrnList.objects.select_for_update().filter(
+        ItemNoCode__icontains=item.item_code.split(" - ")[0].strip(),
+        HeatNo__iexact=item.store.strip()
+    ).order_by("id")
+
+    for grn in grn_items:
+        available = Decimal(grn.GrnQty or 0)
+        deduct = min(available, remaining_qty)
+
+        if deduct > 0:
+            grn.GrnQty = available - deduct
+            grn.save(update_fields=["GrnQty"])
+
+            OnwardStockAllocation.objects.create(
+                onward_item=item,
+                source="GRN",
+                source_id=grn.id,
+                quantity=deduct
+            )
+
+            remaining_qty -= deduct
+
+        if remaining_qty <= 0:
+            break
+
+    # 2. JobworkInwardChallanTable
+    if remaining_qty > 0:
+        jobwork_items = JobworkInwardChallanTable.objects.select_for_update().filter(
+            ItemCode__icontains=item.item_code,
+            HeatNo__iexact=item.store
+        ).order_by("id")
+
+        for jobwork in jobwork_items:
+            available = Decimal(jobwork.GRNQty or 0)
+            deduct = min(available, remaining_qty)
+
+            if deduct > 0:
+                jobwork.GRNQty = str(available - deduct)
+                jobwork.save(update_fields=["GRNQty"])
+
+                OnwardStockAllocation.objects.create(
+                    onward_item=item,
+                    source="JOBWORK",
+                    source_id=jobwork.id,
+                    quantity=deduct
+                )
+
+                remaining_qty -= deduct
+
+            if remaining_qty <= 0:
+                break
+
+    # 3. ProductionEntry
+    if remaining_qty > 0:
+        production_items = ProductionEntry.objects.select_for_update().filter(
+            item__icontains=item.item_code,
+            lot_no__icontains=item.store,
+            ParentOperation__icontains=item.process
+        ).order_by("id")
+
+        for production in production_items:
+            available = Decimal(production.prod_qty or 0)
+            deduct = min(available, remaining_qty)
+
+            if deduct > 0:
+                production.prod_qty = str(available - deduct)
+                production.save(update_fields=["prod_qty"])
+
+                OnwardStockAllocation.objects.create(
+                    onward_item=item,
+                    source="PRODUCTION",
+                    source_id=production.id,
+                    quantity=deduct
+                )
+
+                remaining_qty -= deduct
+
+            if remaining_qty <= 0:
+                break
+
+    if remaining_qty > 0:
+        raise ValidationError(
+            f"Insufficient stock for {item.item_code}, "
+            f"Heat No: {item.store}. Short quantity: {remaining_qty}"
+        )
+
+def restore_onward_stock(item):
+    allocations = item.stock_allocations.all()
+
+    for allocation in allocations:
+        if allocation.source == "GRN":
+            source_item = NewGrnList.objects.select_for_update().filter(
+                id=allocation.source_id
+            ).first()
+
+            if source_item:
+                source_item.GrnQty = (
+                    Decimal(source_item.GrnQty or 0) + allocation.quantity
+                )
+                source_item.save(update_fields=["GrnQty"])
+
+        elif allocation.source == "JOBWORK":
+            source_item = JobworkInwardChallanTable.objects.select_for_update().filter(
+                id=allocation.source_id
+            ).first()
+
+            if source_item:
+                source_item.GRNQty = str(
+                    Decimal(source_item.GRNQty or 0) + allocation.quantity
+                )
+                source_item.save(update_fields=["GRNQty"])
+
+        elif allocation.source == "PRODUCTION":
+            source_item = ProductionEntry.objects.select_for_update().filter(
+                id=allocation.source_id
+            ).first()
+
+            if source_item:
+                source_item.prod_qty = str(
+                    Decimal(source_item.prod_qty or 0) + allocation.quantity
+                )
+                source_item.save(update_fields=["prod_qty"])
+
+    allocations.delete()

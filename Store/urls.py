@@ -132,4 +132,6 @@ urlpatterns = [
     JobworkGRNGateEntryAPIView.as_view(),
     name='jobwork-grn-gate-entries'
     ),
+
+    path('consumable-items/',ConsumableStocReportAPIView.as_view(),name='consumable-items'),
 ]

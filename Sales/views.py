@@ -43,18 +43,21 @@ class OnwardChallanViewSet(viewsets.ModelViewSet):
 
 
 class deletechallan(APIView):
-    def delete(self, request,id):
-        # challan_no = request.data.get('challan_no')
-        # if not challan_no:
-        #     return Response({'error': 'challan_no is required'}, status=status.HTTP_400_BAD_REQUEST)
-
+    def delete(self, request, id):
         try:
-            challan = onwardchallan.objects.get(challan_no=id)
+            challan = onwardchallan.objects.get(id=id)
             challan.delete()
-            return Response({'message': f'Challan {id} deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
-        except onwardchallan.DoesNotExist:
-            return Response({'error': 'Challan not found'}, status=status.HTTP_404_NOT_FOUND)
 
+            return Response(
+                {'message': f'Challan {id} deleted successfully'},
+                status=status.HTTP_200_OK
+            )
+
+        except onwardchallan.DoesNotExist:
+            return Response(
+                {'error': 'Challan not found'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
 class generate_unique_challan_number(APIView):
     def get(self, request):

@@ -4560,21 +4560,222 @@ from .models import InwardChallanTable
     
 
 
+# def safe_float(value):
+#     try:
+#         return float(value)
+#     except (TypeError, ValueError):
+#         return 0.0
+
+# # this is the updated api if bom Qc=true then stock will not show 
+# # when the QC(Quality>inprocess inpescation ) is not completed
+# class HeatSummaryAPIView(APIView):
+
+#     # ==================================================================
+#     # NEW: QC clearance summary (ok_qty from InwardtestQCinfo)
+#     # ==================================================================
+#     def get_qc_summary(self, fg_item):
+#         part_no = fg_item.part_no
+#         qc_summary = defaultdict(lambda: defaultdict(float))
+
+#         qc_infos = InwardtestQCinfo.objects.filter(
+#             Q(item__icontains=part_no)
+#         )
+
+#         for qc in qc_infos:
+#             op = (qc.opno or "").split("|")[0].strip()
+#             heat = (qc.heat_no or "").strip()
+#             if not op:
+#                 continue
+#             qc_summary[op][heat] += safe_float(qc.ok_qty)
+
+#         return qc_summary
+
+#     def get(self, request):
+
+#         search = request.query_params.get("part_no", "").strip()
+
+#         if not search:
+#             return Response(
+#                 {"error": "part_no is required"},
+#                 status=status.HTTP_400_BAD_REQUEST,
+#             )
+
+#         try:
+#             fg_item = (
+#                 ItemTable.objects
+#                 .prefetch_related("bom_items")
+#                 .get(
+#                     Q(part_no__iexact=search)
+#                     | Q(Part_Code__iexact=search)
+#                     | Q(Name_Description__iexact=search)
+#                 )
+#             )
+
+#         except ItemTable.DoesNotExist:
+#             return Response(
+#                 {"error": "FG Part not found"},
+#                 status=status.HTTP_404_NOT_FOUND,
+#             )
+
+#         except ItemTable.MultipleObjectsReturned:
+#             return Response(
+#                 {
+#                     "error": "Multiple FG items found. Search using unique value."
+#                 },
+#                 status=status.HTTP_400_BAD_REQUEST,
+#             )
+
+#         part_no = fg_item.part_no
+
+#         bom_items = list(
+#             BOMItem.objects.filter(item=fg_item).order_by("OPNo")
+#         )
+
+#         if not bom_items:
+#             return Response({})
+
+#         # -------------------------
+#         # RM Part of OP10
+#         # -------------------------
+
+#         rm_part = None
+
+#         for bom in bom_items:
+#             if str(bom.OPNo) == "10":
+#                 rm_part = bom.BomPartCode
+#                 break
+
+#         operation_summary = defaultdict(lambda: defaultdict(float))
+
+#         # =====================================================
+#         # Inward Challan Stock
+#         # =====================================================
+
+#         inwards = InwardChallanTable.objects.filter(
+#             Q(ItemDescription__startswith=rm_part)
+#             | Q(ItemDescription__contains=f"Part: {part_no}")
+#         )
+
+#         for inward in inwards:
+
+#             item_desc = (inward.ItemDescription or "").strip()
+
+#             operation = None
+
+#             # RM Entry
+#             if rm_part and item_desc.startswith(rm_part):
+
+#                 op = (inward.opno or "").upper().replace(" ", "")
+
+#                 m = re.search(r"OP:?(\d+)", op)
+
+#                 if m:
+#                     operation = m.group(1)
+#                 else:
+#                     operation = op.replace("OP", "").replace(":", "")
+
+#             # FG Entry
+#             elif f"Part: {part_no}" in item_desc:
+
+#                 m = re.search(r"Op:\s*OP:(\d+)", item_desc)
+
+#                 if m:
+#                     operation = m.group(1)
+
+#             if not operation:
+#                 continue
+
+#             heat = (inward.heat_no or "").strip()
+
+#             qty = safe_float(inward.ChallanQty)
+
+#             operation_summary[operation][heat] += qty
+
+#         # =====================================================
+#         # Production Stock
+#         # =====================================================
+
+#         productions = ProductionEntry.objects.filter(
+#           Q(ItemCode=part_no) |
+#           Q(item__icontains=part_no)
+#             )
+
+#         for prod in productions:
+
+#             operation = (prod.operation or "").strip()
+
+#             if "|" in operation:
+#                 operation = operation.split("|")[0].strip()
+
+#             heat = (prod.lot_no or "").split("|")[0].strip()
+
+#             qty = safe_float(prod.prod_qty)
+
+#             operation_summary[operation][heat] += qty
+
+#         # =====================================================
+#         # QC Clearance Summary                                   # NEW
+#         # =====================================================
+
+#         qc_summary = self.get_qc_summary(fg_item)   # NEW
+
+#         # =====================================================
+#         # Final Response
+#         # =====================================================
+
+#         response = {}
+
+#         for bom in bom_items:
+
+#             op = str(bom.OPNo)
+#             qc_flag = bool(getattr(bom, "QC", False))   # NEW
+
+#             response[op] = {}
+
+#             if op in operation_summary:
+
+#                 for heat, qty in operation_summary[op].items():
+
+#                     if qc_flag:                                          
+#                         ok_qty = qc_summary.get(op, {}).get(heat, 0.0)   
+#                         if ok_qty <= 0:                                  
+#                             continue                                     
+#                         response[op][heat] = min(qty, ok_qty)             
+#                     else:                                               
+#                         response[op][heat] = qty
+
+#         return Response(response, status=status.HTTP_200_OK)
+
+
+
+
+
+from collections import defaultdict
+import re
+
+from django.db.models import Q
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+
 def safe_float(value):
     try:
         return float(value)
     except (TypeError, ValueError):
         return 0.0
 
-# this is the updated api if bom Qc=true then stock will not show 
-# when the QC(Quality>inprocess inpescation ) is not completed
+
 class HeatSummaryAPIView(APIView):
 
-    # ==================================================================
-    # NEW: QC clearance summary (ok_qty from InwardtestQCinfo)
-    # ==================================================================
+    # =====================================================
+    # QC Clearance Summary
+    # =====================================================
+
     def get_qc_summary(self, fg_item):
+
         part_no = fg_item.part_no
+
         qc_summary = defaultdict(lambda: defaultdict(float))
 
         qc_infos = InwardtestQCinfo.objects.filter(
@@ -4582,13 +4783,20 @@ class HeatSummaryAPIView(APIView):
         )
 
         for qc in qc_infos:
+
             op = (qc.opno or "").split("|")[0].strip()
             heat = (qc.heat_no or "").strip()
+
             if not op:
                 continue
+
             qc_summary[op][heat] += safe_float(qc.ok_qty)
 
         return qc_summary
+
+    # =====================================================
+    # GET API
+    # =====================================================
 
     def get(self, request):
 
@@ -4601,6 +4809,7 @@ class HeatSummaryAPIView(APIView):
             )
 
         try:
+
             fg_item = (
                 ItemTable.objects
                 .prefetch_related("bom_items")
@@ -4612,12 +4821,14 @@ class HeatSummaryAPIView(APIView):
             )
 
         except ItemTable.DoesNotExist:
+
             return Response(
                 {"error": "FG Part not found"},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         except ItemTable.MultipleObjectsReturned:
+
             return Response(
                 {
                     "error": "Multiple FG items found. Search using unique value."
@@ -4627,6 +4838,10 @@ class HeatSummaryAPIView(APIView):
 
         part_no = fg_item.part_no
 
+        # =====================================================
+        # Fetch BOM Operations
+        # =====================================================
+
         bom_items = list(
             BOMItem.objects.filter(item=fg_item).order_by("OPNo")
         )
@@ -4634,27 +4849,41 @@ class HeatSummaryAPIView(APIView):
         if not bom_items:
             return Response({})
 
-        # -------------------------
-        # RM Part of OP10
-        # -------------------------
+        # =====================================================
+        # Find RM Part of OP10
+        # =====================================================
 
         rm_part = None
 
         for bom in bom_items:
+
             if str(bom.OPNo) == "10":
+
                 rm_part = bom.BomPartCode
+
                 break
+
+        # =====================================================
+        # Operation-wise Stock Summary
+        # Inward Challan + Production
+        # =====================================================
 
         operation_summary = defaultdict(lambda: defaultdict(float))
 
         # =====================================================
-        # Inward Challan Stock
+        # 1. Inward Challan Stock
         # =====================================================
 
-        inwards = InwardChallanTable.objects.filter(
-            Q(ItemDescription__startswith=rm_part)
-            | Q(ItemDescription__contains=f"Part: {part_no}")
+        inward_filters = Q(
+            ItemDescription__contains=f"Part: {part_no}"
         )
+
+        if rm_part:
+            inward_filters |= Q(
+                ItemDescription__startswith=rm_part
+            )
+
+        inwards = InwardChallanTable.objects.filter(inward_filters)
 
         for inward in inwards:
 
@@ -4671,6 +4900,7 @@ class HeatSummaryAPIView(APIView):
 
                 if m:
                     operation = m.group(1)
+
                 else:
                     operation = op.replace("OP", "").replace(":", "")
 
@@ -4692,13 +4922,13 @@ class HeatSummaryAPIView(APIView):
             operation_summary[operation][heat] += qty
 
         # =====================================================
-        # Production Stock
+        # 2. Production Stock
         # =====================================================
 
         productions = ProductionEntry.objects.filter(
-          Q(ItemCode=part_no) |
-          Q(item__icontains=part_no)
-            )
+            Q(ItemCode=part_no)
+            | Q(item__icontains=part_no)
+        )
 
         for prod in productions:
 
@@ -4714,13 +4944,52 @@ class HeatSummaryAPIView(APIView):
             operation_summary[operation][heat] += qty
 
         # =====================================================
-        # QC Clearance Summary                                   # NEW
+        # 3. Jobwork Inward Challan Stock (NEW)
+        # No QC Logic for Jobwork Stock
         # =====================================================
 
-        qc_summary = self.get_qc_summary(fg_item)   # NEW
+        jobwork_summary = defaultdict(lambda: defaultdict(float))
+
+        jobwork_entries = JobworkInwardChallanTable.objects.filter(
+            FGPartCode__icontains=part_no
+        )
+
+        for jobwork in jobwork_entries:
+
+            # Example:
+            # FGPartCode = "20 | FR3FGFG1005 | FORMING-3"
+
+            fg_part_code = (jobwork.FGPartCode or "").strip()
+
+            if not fg_part_code:
+                continue
+
+            # Extract operation number
+            operation = fg_part_code.split("|")[0].strip()
+
+            if not operation:
+                continue
+
+            # Extract heat number
+            heat = (jobwork.HeatNo or "").strip()
+
+            if not heat:
+                continue
+
+            # Use GRNQty instead of ChallanQty
+            qty = safe_float(jobwork.GRNQty)
+
+            # Add same operation + same heat quantity
+            jobwork_summary[operation][heat] += qty
 
         # =====================================================
-        # Final Response
+        # 4. QC Clearance Summary
+        # =====================================================
+
+        qc_summary = self.get_qc_summary(fg_item)
+
+        # =====================================================
+        # 5. Final Response
         # =====================================================
 
         response = {}
@@ -4728,23 +4997,64 @@ class HeatSummaryAPIView(APIView):
         for bom in bom_items:
 
             op = str(bom.OPNo)
-            qc_flag = bool(getattr(bom, "QC", False))   # NEW
+
+            qc_flag = bool(getattr(bom, "QC", False))
 
             response[op] = {}
 
-            if op in operation_summary:
+            # Regular stock: Inward + Production
+            regular_stock = operation_summary.get(op, {})
 
-                for heat, qty in operation_summary[op].items():
+            # Jobwork stock: No QC restriction
+            jobwork_stock = jobwork_summary.get(op, {})
 
-                    if qc_flag:                                          
-                        ok_qty = qc_summary.get(op, {}).get(heat, 0.0)   
-                        if ok_qty <= 0:                                  
-                            continue                                     
-                        response[op][heat] = min(qty, ok_qty)             
-                    else:                                               
-                        response[op][heat] = qty
+            # Combine heat numbers from both sources
+            all_heats = set(regular_stock.keys()) | set(jobwork_stock.keys())
 
-        return Response(response, status=status.HTTP_200_OK)
+            for heat in all_heats:
+
+                # -----------------------------------------
+                # Regular Stock QC Logic
+                # -----------------------------------------
+
+                qty = regular_stock.get(heat, 0.0)
+
+                if qc_flag:
+
+                    ok_qty = qc_summary.get(op, {}).get(heat, 0.0)
+
+                    if ok_qty > 0:
+
+                        regular_qty = min(qty, ok_qty)
+
+                    else:
+
+                        regular_qty = 0.0
+
+                else:
+
+                    regular_qty = qty
+
+                # -----------------------------------------
+                # Jobwork Stock - No QC Logic
+                # -----------------------------------------
+
+                jobwork_qty = jobwork_stock.get(heat, 0.0)
+
+                # -----------------------------------------
+                # Final Quantity
+                # -----------------------------------------
+
+                final_qty = regular_qty + jobwork_qty
+
+                if final_qty > 0:
+
+                    response[op][heat] = final_qty
+
+        return Response(
+            response,
+            status=status.HTTP_200_OK
+        )
 
 
 

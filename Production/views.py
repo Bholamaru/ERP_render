@@ -1660,3 +1660,22 @@ class HeatSummaryAPIView(APIView):
                     response[op][heat] = qty
 
         return Response(response, status=status.HTTP_200_OK)
+
+
+
+class DeleteProductionEntryAPIView(APIView):
+
+    def delete(self, request, id):
+        try:
+            production = ProductionEntry.objects.get(id=id)
+
+            production.delete()
+
+            return Response({
+                "message": f"Production entry {id} deleted successfully"
+            }, status=status.HTTP_200_OK)
+
+        except ProductionEntry.DoesNotExist:
+            return Response({
+                "error": "Production entry not found"
+            }, status=status.HTTP_404_NOT_FOUND)

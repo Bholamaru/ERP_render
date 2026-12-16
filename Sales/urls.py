@@ -33,7 +33,8 @@ router.register(r'gst-jobwork-invoice',GSTJobworkInvoiceViewSet , basename='GST-
 
 urlpatterns=router.urls+[
    path("generate-challan-no/", generate_unique_challan_number.as_view(), name='generate-challan-no'),
-   path("deletechallan/<int:id>/",deletechallan.as_view(), name="deletechallan"),
+   
+   path('deletechallan/<int:id>/', deletechallan.as_view(), name='deletechallan'),
    path("deletetransportdetails/<str:name>/",deletetransportdetails.as_view() , name="deletetransportdetails"),
    path("edittransportdetails/<str:name>/",edittransportdetails.as_view(), name='edittransportdetails'),
    path('deletevehicaldetails/<str:name>',deletevehicaldetails.as_view(),name='deletevehicaldetails'),

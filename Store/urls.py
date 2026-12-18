@@ -132,4 +132,10 @@ urlpatterns = [
     JobworkGRNGateEntryAPIView.as_view(),
     name='jobwork-grn-gate-entries'
     ),
+    # consumable stock report
+    path(
+        "api/consumable-items/",
+        ConsumableItemAPIView.as_view(),
+        name="consumable-items"
+    ),
 ]

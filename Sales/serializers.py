@@ -45,21 +45,30 @@ class OnwardChallanItemSerializer(serializers.ModelSerializer):
         }
     
 
+    # def validate(self, attrs):
+    #     qtyNo = attrs.get("qtyNo")
+    #     stock = attrs.get("stock")
+
+    #     if stock is None or stock == "":
+    #         raise serializers.ValidationError({
+    #             "stock": "Stock value is required for validation."})
+
+    #     try:
+    #         qtyNo = float(qtyNo)
+    #         stock = float(stock)
+    #     except (TypeError, ValueError):
+    #         raise serializers.ValidationError({
+    #             "stock": "Invalid stock or quantity value."
+    #             })
+
+    #     if qtyNo > stock:
+    #         raise serializers.ValidationError({
+    #             "qtyNo": f"Quantity ({qtyNo}) cannot be greater than available stock ({stock})."
+    #         })
+
+    #     return attrs
+
     def validate(self, attrs):
-        qtyNo = attrs.get("qtyNo")
-        stock = attrs.get("stock")
-
-        try:
-            qtyNo = float(qtyNo)
-            stock = float(stock)
-        except (TypeError, ValueError):
-            raise serializers.ValidationError({"stock": "Invalid stock or quantity value."})
-
-        if qtyNo > stock:
-            raise serializers.ValidationError({
-                "qtyNo": f"Quantity ({qtyNo}) cannot be greater than available stock ({stock})."
-            })
-
         return attrs
 
     def create(self, validated_data):
@@ -299,6 +308,42 @@ class NewSalesOrderSerializer(serializers.ModelSerializer):
             )
         return order
 
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop('item', None)
+
+        with transaction.atomic():
+
+           # Update main Sales Order fields
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+
+        instance.save()
+
+        # Update nested items
+        if items_data is not None:
+            existing_items = list(instance.item.all())
+
+            for index, item_data in enumerate(items_data):
+                if index < len(existing_items):
+                    item = existing_items[index]
+
+                    for attr, value in item_data.items():
+                        setattr(item, attr, value)
+
+                    item.save()
+
+                else:
+                    NewSalesItemdetails.objects.create(
+                        newsaleoreder=instance,
+                        **item_data
+                    )
+
+            # Delete extra items
+            for item in existing_items[len(items_data):]:
+                item.delete()
+
+        return instance
+
 from All_Masters.models import Item       
 class ItemSerializer(serializers.ModelSerializer):
     class Meta:
@@ -418,6 +463,35 @@ class DebitNoteSerializer(serializers.ModelSerializer):
 
         return debit_note
 
+
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop("items", None)
+
+        with transaction.atomic():
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+
+        instance.save()
+
+        if items_data is not None:
+            existing_items = list(instance.items.all())
+
+            for index, item_data in enumerate(items_data):
+                if index < len(existing_items):
+                    item = existing_items[index]
+                    for attr, value in item_data.items():
+                        setattr(item, attr, value)
+                    item.save()
+                else:
+                    DebitNoteIteam.objects.create(
+                        debit_note=instance,
+                        **item_data
+                    )
+
+            for item in existing_items[len(items_data):]:
+                item.delete()
+
+        return instance
 
 class NewgstsalesItemDetailsSerializer(serializers.ModelSerializer):
     class Meta:

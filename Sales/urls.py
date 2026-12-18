@@ -81,7 +81,7 @@ urlpatterns=router.urls+[
     path("sales-diff/no/",GenrateDebitNoteNoforsalesDiff.as_view(), name ='sales-diff-debit-No'),
 
     path("sales-diff/invoice/", InvoiceFilterAPI.as_view(), name='sales-diff-Invoice-data'),
-
+    
     path('gstjobwork/invoice/no/',GenerateGSTJobworkInvoiceNo.as_view(),name='Gst-Jobwork-Invoice-no-genrate'),
     path('gst-jobwork-rate-diff/', GSTJobworkRateDiffAPIView.as_view(),name='gst-jobwork-rate-diff-create'),
     path('gst-jobwork-rate-diff/<int:pk>/', GSTJobworkRateDiffDetailAPIView.as_view(),name='Gst-jobwork-rate-diff-updated-delete'),

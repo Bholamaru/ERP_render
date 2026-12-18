@@ -658,12 +658,12 @@ class InwardChallanSerializer(serializers.ModelSerializer):
             setattr(instance, attr, value)
         instance.save()
 
-        if Inward_Challan_Table_data:
+        if Inward_Challan_Table_data is not None:
             instance.InwardChallanTable.all().delete()
             for item_data in Inward_Challan_Table_data:
                 InwardChallanTable.objects.create(InwardChallanDetail=instance, **item_data)
 
-        if Inward_Challan_GST_Detail_data:
+        if Inward_Challan_GST_Detail_data is not None:
             instance.InwardChallanGSTDetails.all().delete()
             for item_data in Inward_Challan_GST_Detail_data:
                 InwardChallanGSTDetails.objects.create(InwardChallanGSTDetail=instance, **item_data)

@@ -22,6 +22,43 @@ from django.db.models import Q
 class OnwardChallanViewSet(viewsets.ModelViewSet):
     queryset = onwardchallan.objects.all()
     serializer_class = OnwardChallanSerializer
+
+
+    def update(self, request, *args, **kwargs):
+        response = super().update(request, *args, **kwargs)
+
+        return Response(
+            {
+                "message": "Onward Challan updated successfully.",
+                "data": response.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+    def partial_update(self, request, *args, **kwargs):
+        response = super().partial_update(request, *args, **kwargs)
+
+        return Response(
+            {
+                "message": "Onward Challan updated successfully.",
+                "data": response.data
+            },
+            status=status.HTTP_200_OK
+        )
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        challan_no = instance.challan_no
+        self.perform_destroy(instance)
+
+        return Response(
+            {
+                "message": f"Onward Challan {challan_no} deleted successfully."
+            },
+            status=status.HTTP_200_OK
+        )
+
+
 class transportdetailsview(viewsets.ModelViewSet):
     queryset=transportdetails.objects.all()
     serializer_class=transportdetailsSerializer
@@ -29,16 +66,17 @@ class transportdetailsview(viewsets.ModelViewSet):
 class vehicaldetailsview(viewsets.ModelViewSet):
     queryset=vehicaldetails.objects.all()
     serializer_class=vehicaldetailsSerializer
+
 class outwardchallanview(viewsets.ModelViewSet):
     queryset=outwardchallan.objects.all()
     serializer_class=outwardchallanSerializer
+
+    
 
 
 class OnwardChallanViewSet(viewsets.ModelViewSet):
     queryset         = onwardchallan.objects.all()
     serializer_class = OnwardChallanSerializer
-
-
 
 
 
@@ -58,6 +96,7 @@ class deletechallan(APIView):
                 {'error': 'Challan not found'},
                 status=status.HTTP_404_NOT_FOUND
             )
+
 
 class generate_unique_challan_number(APIView):
     def get(self, request):

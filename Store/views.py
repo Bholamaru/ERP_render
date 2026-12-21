@@ -160,8 +160,12 @@ class InwardChallanListCreate(generics.ListCreateAPIView):
     queryset = InwardChallan2.objects.all()
     serializer_class = InwardChallanSerializer
 
+# class InwardChallanRetrieveUpdateDestroy(generics.RetrieveUpdateDestroyAPIView):
+#     queryset = InwardChallan.objects.all()
+#     serializer_class = InwardChallanSerializer
+
 class InwardChallanRetrieveUpdateDestroy(generics.RetrieveUpdateDestroyAPIView):
-    queryset = InwardChallan.objects.all()
+    queryset = InwardChallan2.objects.all()
     serializer_class = InwardChallanSerializer
 
 
@@ -992,14 +996,16 @@ class InwardChallanDetailView(APIView):
         try:
             detail = self.get_object(pk)
             detail.delete()
+
             return Response({
                 "message": "Data deleted successfully."
-            }, status=status.HTTP_204_NO_CONTENT)
+                }, status=status.HTTP_200_OK)
         except Http404:
             return Response({
                 "error": "Delete failed.",
                 "details": f"No InwardChallan found with ID {pk}."
             }, status=status.HTTP_404_NOT_FOUND)
+        
         except Exception as e:
             return Response({
                 "error": "An unexpected error occurred while deleting data.",
@@ -1099,14 +1105,49 @@ class JobworkInwardChallanDetailView(APIView):
                 "error": "An unexpected error occurred while updating data.",
                 "details": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    
+
+    def patch(self, request, pk):
+        try:
+            detail = self.get_object(pk)
+
+            serializer = JobworkInwardChallanSerializer(
+                detail,
+                data=request.data,
+                partial=True
+            )
+
+            serializer.is_valid(raise_exception=True)
+            serializer.save()
+
+            return Response({
+                "message": "Data updated successfully.",
+                "data": serializer.data
+            }, status=status.HTTP_200_OK)
+
+        except ValidationError as ve:
+            return Response({
+                "error": "Validation failed during update.",
+                "details": ve.detail
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        except Http404:
+            return Response({
+                "error": "Update failed.",
+                "details": f"No JobworkInwardChallan found with ID {pk}."
+            }, status=status.HTTP_404_NOT_FOUND)
+
+        except Exception as e:
+            return Response({
+                "error": "An unexpected error occurred while updating data.",
+                "details": str(e)
+         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     def delete(self, request, pk):
         try:
             detail = self.get_object(pk)
             detail.delete()
             return Response({
                 "message": "Data deleted successfully."
-            }, status=status.HTTP_204_NO_CONTENT)
+            }, status=status.HTTP_200_OK)
         except Http404:
             return Response({
                 "error": "Delete failed.",
@@ -5278,6 +5319,7 @@ class JobworkGRNGateEntryAPIView(APIView):
 
 
 
+<<<<<<< HEAD
 
 
 from rest_framework.views import APIView
@@ -5401,3 +5443,27 @@ class ConsumableStocReportAPIView(APIView):
             "count": len(data),
             "data": data
         }, status=status.HTTP_200_OK)
+=======
+# Consumable stock report api
+from All_Masters.models import ItemTable
+
+class ConsumableItemAPIView(APIView):
+
+    authentication_classes = [JWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+
+        items = ItemTable.objects.filter(
+            main_group__iexact='consumable'
+        ).values(
+            'part_no',
+            'Name_Description', 
+            'Item_Size',
+            'main_group',
+            'Unit_Code'
+        )  
+
+        return Response( list(items), status=status.HTTP_200_OK)
+
+>>>>>>> origin/Sakshi

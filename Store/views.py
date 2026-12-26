@@ -5288,19 +5288,64 @@ class GenerateOpeningStockFGTMNumber(APIView):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
+# from rest_framework.views import APIView
+# from rest_framework.response import Response
+# from rest_framework import status
+# from django.db.models import Prefetch
+
+# class JobworkGRNGateEntryAPIView(APIView):
+
+#     def get(self, request):
+
+#         try:
+#             queryset = GeneralDetails.objects.filter(
+#                 Type='jobworkGRN'
+#             ).prefetch_related('ItemDetails').order_by('-id')
+
+#             serializer = GeneralDetailsSerializer(queryset, many=True)
+
+#             return Response({
+#                 "success": True,
+#                 "message": "Jobwork GRN Gate Entries fetched successfully",
+#                 "count": queryset.count(),
+#                 "data": serializer.data
+#             }, status=status.HTTP_200_OK)
+
+#         except Exception as e:
+#             return Response({
+#                 "success": False,
+#                 "message": str(e)
+#             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from django.db.models import Prefetch
+
+from .models import JobworkInwardChallan
+from .serializers import GeneralDetailsSerializer
+from .models import GeneralDetails
+
 
 class JobworkGRNGateEntryAPIView(APIView):
 
     def get(self, request):
-
         try:
+            # Get Gate Entry numbers already used
+            used_gate_entries = JobworkInwardChallan.objects.exclude(
+                GateEntryNo__isnull=True
+            ).exclude(
+                GateEntryNo=''
+            ).values_list('GateEntryNo', flat=True)
+
+            # Exclude already-used Gate Entries
             queryset = GeneralDetails.objects.filter(
                 Type='jobworkGRN'
-            ).prefetch_related('ItemDetails').order_by('-id')
+            ).exclude(
+                GE_No__in=used_gate_entries
+            ).prefetch_related(
+                'ItemDetails'
+            ).order_by('-id')
 
             serializer = GeneralDetailsSerializer(queryset, many=True)
 
@@ -5316,6 +5361,7 @@ class JobworkGRNGateEntryAPIView(APIView):
                 "success": False,
                 "message": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 
 
@@ -5341,3 +5387,110 @@ class ConsumableItemAPIView(APIView):
 
         return Response( list(items), status=status.HTTP_200_OK)
 
+
+
+from All_Masters.models import ItemTable
+from Purchase.models import PurchasePO
+from Store.models import NewGrnList
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from All_Masters.models import ItemTable
+from Purchase.models import PurchasePO
+from Store.models import NewGrnList, MaterialChallanTable
+from django.db.models import Sum, DecimalField
+from django.db.models.functions import Cast
+
+
+class ConsumableStocReportAPIView(APIView):
+
+    def get(self, request):
+
+        queryset = ItemTable.objects.filter(
+            main_group__iexact="consumable"
+        )
+
+        # Search parameters
+        part_no = request.query_params.get('part_no')
+        name_description = request.query_params.get('Name_Description')
+        part_code = request.query_params.get('Part_Code')
+
+        if part_no:
+            queryset = queryset.filter(part_no__icontains=part_no)
+
+        if name_description:
+            queryset = queryset.filter(
+                Name_Description__icontains=name_description
+            )
+
+        if part_code:
+            queryset = queryset.filter(
+                Part_Code__icontains=part_code
+            )
+
+        data = []
+
+        for item in queryset:
+
+            # Purchase PO Rate
+            purchase_item = PurchasePO.objects.filter(
+                field='CONSUMABLE',
+                Item_Detail_Enter__Item=item.part_no
+            ).order_by('-PoDate').first()
+
+            rate = None
+
+            if purchase_item:
+                item_detail = purchase_item.Item_Detail_Enter.filter(
+                    Item=item.part_no
+                ).first()
+
+                if item_detail:
+                    rate = item_detail.Rate
+
+            # Total GRN Quantity
+            grn_qty = NewGrnList.objects.filter(
+                ItemNoCode=item.part_no
+            ).aggregate(
+                total_qty=Sum('GrnQty')
+            )['total_qty'] or 0
+
+            # Total Shop Floor Issued Quantity
+            shopfloor_qty = MaterialChallanTable.objects.filter(
+                MaterialChallanDetail__Item__icontains=item.part_no,
+                MaterialChallanDetail__Series__iexact="Material Issue"
+            ).annotate(
+                qty_decimal=Cast(
+                    'Qty',
+                    output_field=DecimalField(
+                        max_digits=15,
+                        decimal_places=2
+                    )
+                )
+            ).aggregate(
+                total_qty=Sum('qty_decimal')
+            )['total_qty'] or 0
+
+            data.append({
+                'part_no': item.part_no,
+                'Name_Description': item.Name_Description,
+                'Part_Code': item.Part_Code,
+                'Item_Size': item.Item_Size,
+                'main_group': item.main_group,
+                'item_group': item.item_group,
+                'Store_Location': item.Store_Location,
+                'Unit_Code': item.Unit_Code,
+                'HSN_SAC_Code': item.HSN_SAC_Code,
+
+                'Rate': rate,
+                'GrnQty': grn_qty,
+                'ShopFloor': shopfloor_qty,
+            })
+
+        return Response({
+            "status": True,
+            "message": "Consumable items fetched successfully",
+            "count": len(data),
+            "data": data
+        }, status=status.HTTP_200_OK)

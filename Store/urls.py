@@ -138,4 +138,6 @@ urlpatterns = [
         ConsumableItemAPIView.as_view(),
         name="consumable-items"
     ),
+
+    path('consumable-items/',ConsumableStocReportAPIView.as_view(),name='consumable-items'),
 ]

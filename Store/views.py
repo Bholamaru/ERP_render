@@ -11,7 +11,6 @@ import re
 from rest_framework.permissions import IsAuthenticated
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-
 # Store Module:- Gate Inward Entry:- General Details
 
 
@@ -5446,5 +5445,182 @@ class ConsumableStocReportAPIView(APIView):
             "message": "Consumable items fetched successfully",
             "count": len(data),
             "data": data
+        }, status=status.HTTP_200_OK)
+
+# Consumption report api
+import calendar
+from decimal import Decimal, InvalidOperation
+
+from django.utils import timezone
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
+
+from .models import NewGrnList, GeneralDetails
+from All_Masters.models import ItemTable
+
+class MonthlyConsumptionReportAPIView(APIView):
+
+    def get(self, request):
+
+        # 1. Consumable Item Master
+
+        queryset = ItemTable.objects.filter(
+            main_group__iexact="Consumable"
+        )
+
+        # Item Master Filters
+        part_no = request.query_params.get('part_no')
+        name_description = request.query_params.get('Name_Description')
+        part_code = request.query_params.get('Part_Code')
+        item_size = request.query_params.get('Item_Size')
+
+        if part_no:
+            queryset = queryset.filter(
+                part_no__icontains=part_no
+            )
+
+        if name_description:
+            queryset = queryset.filter(
+                Name_Description__icontains=name_description
+            )
+
+        if part_code:
+            queryset = queryset.filter(
+                Part_Code__icontains=part_code
+            )
+
+        if item_size:
+            queryset = queryset.filter(
+                Item_Size__icontains=item_size
+            )
+
+        # 2. Initialize Data
+
+        data = []
+
+        total_qty = Decimal('0')
+        total_rate = Decimal('0')
+
+        # 3. Loop Through Consumable Items
+        
+        for item in queryset:
+
+            # Get all GRN entries for this Item
+            grn_entries = NewGrnList.objects.filter(
+                ItemNoCode=item.part_no
+            ).select_related(
+                'New_MRN_Detail'
+            ).order_by('id')
+
+            item_grn_qty = Decimal('0')
+            item_total_amount = Decimal('0')
+
+            invoice_entries = []
+
+            # 4. Combine Multiple GRN Entries
+        
+            for grn in grn_entries:
+
+                # GRN Quantity
+                try:
+                    grn_qty = Decimal(
+                        str(grn.GrnQty or 0)
+                    )
+                except (InvalidOperation, ValueError):
+                    grn_qty = Decimal('0')
+
+                # GRN Rate
+                try:
+                    rate = Decimal(
+                        str(grn.Rate or 0).replace(',', '').strip()
+                    )
+                except (InvalidOperation, ValueError):
+                    rate = Decimal('0')
+
+                # Individual GRN Amount
+                amount = grn_qty * rate
+
+                item_grn_qty += grn_qty
+                item_total_amount += amount
+
+                # 5. Gate Entry Invoice Details
+                if grn.New_MRN_Detail:
+
+                    gate_entry_no = grn.New_MRN_Detail.GateEntryNo
+
+                    gate_entry = GeneralDetails.objects.filter(
+                        GE_No=gate_entry_no
+                    ).order_by(
+                        '-Invoicedate',
+                        '-id'
+                    ).first()
+
+                    if gate_entry:
+                        invoice_entries.append(gate_entry)
+
+            # 6. Weighted Average Rate
+            if item_grn_qty > 0:
+                average_rate = (
+                    item_total_amount / item_grn_qty
+                )
+            else:
+                average_rate = Decimal('0')
+
+            # 7. Latest Invoice Details
+
+            invoice_no = None
+            invoice_date = None
+
+            if invoice_entries:
+
+                latest_invoice = max(
+                    invoice_entries,
+                    key=lambda x: (
+                        x.Invoicedate,
+                        x.id
+                    )
+                )
+
+                invoice_no = latest_invoice.InVoiceNo
+
+                invoice_date = (
+                    latest_invoice.Invoicedate.strftime('%Y-%m-%d')
+                    if latest_invoice.Invoicedate else None
+                )
+
+            # 8. Overall Totals
+        
+            total_qty += item_grn_qty
+            total_rate += item_total_amount
+
+            
+            # 9. Append One Row Per Item
+            
+            data.append({
+
+                "sub_group_name": item.main_group,
+                "group_name": item.item_group,
+
+                "item_no": item.part_no,
+                "item_size": item.Item_Size,
+                "item_desc": item.Name_Description,
+                "unit_code": item.Unit_Code,
+
+                "grn_qty": float(item_grn_qty),
+                "rate": round(float(average_rate), 2),
+
+                "invoice_no": invoice_no,
+                "invoice_date": invoice_date
+            })
+
+        # 10. Final Response
+        return Response({
+
+            "results": data,
+
+            "total_qty": float(total_qty),
+            "total_rate": float(total_rate)
+
         }, status=status.HTTP_200_OK)
 

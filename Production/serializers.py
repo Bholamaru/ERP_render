@@ -29,7 +29,7 @@ class MachineIdleTime_Detail_EnterSerializer(serializers.ModelSerializer):
 
 
 from rest_framework import serializers
-from decimal import Decimal
+from decimal import Decimal,InvalidOperation
 import re
 from .models import ProductionEntry, MachineIdleTime
 from .serializers import MachineIdleTime_Detail_EnterSerializer  # if in same app, import directly
@@ -40,7 +40,8 @@ from rest_framework import serializers
 from decimal import Decimal
 from Store.models import MaterialChallanTable
 from .models import ProductionEntry
-
+from rest_framework.exceptions import ValidationError
+from All_Masters.models import BOMItem, ToolManagement
 
 # class ProductionEntrySerializer(serializers.ModelSerializer):
 #     class Meta:
@@ -118,16 +119,6 @@ from .models import ProductionEntry
 
 #         return instance
 
-
-
-
-
-
-
-
-
-
-
 class ProductionEntrySerializer(serializers.ModelSerializer):
     MachineIdleTime_Detail_Enter = MachineIdleTime_Detail_EnterSerializer(many=True, read_only=True)
 
@@ -135,6 +126,7 @@ class ProductionEntrySerializer(serializers.ModelSerializer):
         model = ProductionEntry
         fields = "__all__"
 
+   
     def extract_bom_qty(self, parent_operation):
         """Extract BOMQty numeric value from string like: 'ScracpQty: N/A | BOMQty: 0.987'"""
         text = parent_operation or ""
@@ -242,6 +234,7 @@ class ProductionEntrySerializer(serializers.ModelSerializer):
         return production
 
     def update(self, instance, validated_data):
+       
         # Store old values for restoration
         old_lot_no_value = (instance.lot_no or "").strip()
         old_heat_no = old_lot_no_value.split("|")[0].strip() if "|" in old_lot_no_value else old_lot_no_value
@@ -936,6 +929,8 @@ class OOPurchaseSerializer2(serializers.ModelSerializer):
     class Meta:
         model = ProductionEntry2
         fields = '__all__'
+
+
 
     def create(self, validated_data):
         MachineIdleTime_Detail_Enter_data = validated_data.pop('MachineIdleTime_Detail_Enter', [])
@@ -1868,11 +1863,12 @@ class BOMItemdropSerializer(serializers.ModelSerializer):
 """This is the final working on both side server and local
 In this Production and Inwardchallan both side heat no wise stock will subtract"""
 import re
-from decimal import Decimal, ROUND_DOWN
+from decimal import Decimal, ROUND_DOWN,InvalidOperation
 from rest_framework import serializers
 from Store.models import InwardChallanTable
 from django.db.models import Q
-from All_Masters.models import ItemTable,BOMItem
+
+from All_Masters.models import ItemTable,BOMItem, ToolManagement
 class OOPurchaseSerializer(serializers.ModelSerializer):
     MachineIdleTime_Detail_Enter = MachineIdleTime_Detail_EnterSerializer(many=True)
 
@@ -2216,6 +2212,154 @@ class OOPurchaseSerializer(serializers.ModelSerializer):
         # Otherwise → just prod_qty
         print(f"⚪ Operation not starting with 10 → Use prod_qty only = {prod_qty}", flush=True)
         return prod_qty
+    
+    # Tool life Validation 
+    def validate_tool_life(self, validated_data, instance=None):
+
+        # 1. Get Production Entry values
+        item_value = validated_data.get(
+            "item", getattr(instance, "item", None)
+        )
+
+        operation_value = validated_data.get(
+            "operation", getattr(instance, "operation", None)
+        )
+
+        qty_value = validated_data.get(
+            "prod_qty", getattr(instance, "prod_qty", None)
+        )
+
+        # 2. Convert current production quantity
+        try:
+            current_qty = Decimal(str(qty_value))
+
+            if not current_qty.is_finite() or current_qty < 0:
+                raise ValueError()
+
+        except (InvalidOperation, ValueError, TypeError):
+             raise serializers.ValidationError({
+               "prod_qty": "Enter a valid production quantity."
+            })
+
+        # 3. Extract Item Code
+        item_code = str(item_value or "").split("|")[0].strip()
+
+        # 4. Extract Operation Number and Part Code
+        operation_parts = str(operation_value or "").split("|", 1)
+
+        if not item_code or len(operation_parts) != 2:
+            raise serializers.ValidationError({
+                "operation": "Invalid Item or Operation."
+            })
+
+        op_no = operation_parts[0].strip()
+        part_code = operation_parts[1].strip()
+
+        # 5. Find matching BOM Item
+        bom_item = BOMItem.objects.filter(
+           item__part_no=item_code,
+           OPNo=op_no,
+           PartCode=part_code
+        ).first()
+
+        if not bom_item:
+            raise serializers.ValidationError({
+               "prod_qty": "Matching BOM Item not found."
+            })
+
+       # 6. Get Tool Management record
+        tools = ToolManagement.objects.filter(
+            bom_item=bom_item
+        ).values_list("total", flat=True).distinct()
+
+        tool_lives = list(tools)
+
+        # if not tool_lives:
+        #     raise serializers.ValidationError({
+        #         "prod_qty": "Tool Management record not found."
+        #     })
+
+        # tool life normal production allowed
+        if not tool_lives:
+            print("Tool Life not Configured:Normal Production Allowed", flush=True)
+            return
+        
+        # multiple tool life values found
+        if len(tool_lives) > 1:
+            raise serializers.ValidationError({
+               "prod_qty": "Multiple different Tool Life values found."
+            })
+
+         # 7. Tool Life
+        try:
+            total_tool_life = Decimal(str(tool_lives[0]))
+
+            if not total_tool_life.is_finite() or total_tool_life < 0:
+                raise ValueError()
+
+        except (InvalidOperation, ValueError, TypeError):
+            raise serializers.ValidationError({
+                "prod_qty": "Invalid Tool Life in Tool Management."
+            })
+
+        # 8. Previous Production
+        previous_entries = ProductionEntry.objects.filter(
+            item__startswith=item_code,
+            operation=operation_value
+        )
+
+        if instance:
+            previous_entries = previous_entries.exclude(
+             pk=instance.pk
+            )
+
+        previous_qty = Decimal("0")
+
+        for entry in previous_entries:
+            try:
+                previous_qty += Decimal(str(entry.prod_qty or 0))
+            except (InvalidOperation, ValueError, TypeError):
+                raise serializers.ValidationError({
+                 "prod_qty": "Invalid previous production quantity."
+                })
+
+        # 9. Calculation
+        remaining = total_tool_life - previous_qty
+        new_total = previous_qty + current_qty
+        print("DEBUG TOOL LIFE:", total_tool_life, flush=True)
+        print("DEBUG PREVIOUS:", previous_qty, flush=True)
+        print("DEBUG NEW QTY:", current_qty, flush=True)
+        print("DEBUG NEW TOTAL:", new_total, flush=True)
+
+       # 10. Terminal Report
+        print("\n" + "=" * 60, flush=True)
+        print("       TOOL LIFE VALIDATION REPORT", flush=True)
+        print("=" * 60, flush=True)
+        print("Tool Life          :", total_tool_life, flush=True)
+        print("Previous Production:", previous_qty, flush=True)
+        print("Remaining          :", remaining, flush=True)
+        print("New Qty            :", current_qty, flush=True)
+        print("New Total          :", new_total, flush=True)
+
+
+       # 11. Validation
+        if new_total > total_tool_life:
+
+            print("VALIDATION FAILED: TOOL LIFE EXCEEDED", flush=True)
+
+            raise serializers.ValidationError({
+                "prod_qty": (
+                    f"Tool Life Exceeded! "
+                    f"Tool Life: {total_tool_life}, "
+                    f"Previous: {previous_qty}, "
+                    f"Remaining: {max(remaining, Decimal('0'))}, "
+                    f"New Qty: {current_qty}, "
+                    f"New Total: {new_total}"
+                )
+            })
+
+    print("VALIDATION PASSED: PRODUCTION ALLOWED", flush=True)
+    print("=" * 60, flush=True)
 
     # -------------------------------------------------------------
     # Update ParentOperation when operation starts with "10"
@@ -2245,6 +2389,7 @@ class OOPurchaseSerializer(serializers.ModelSerializer):
     # CREATE
     # -------------------------------------------------------------
     def create(self, validated_data):
+        self.validate_tool_life(validated_data)
         print("\n" + "="*80, flush=True)
         print("🚀 OOPurchaseSerializer.create() CALLED", flush=True)
         print("="*80 + "\n", flush=True)
@@ -2331,6 +2476,7 @@ class OOPurchaseSerializer(serializers.ModelSerializer):
     # UPDATE
     # -------------------------------------------------------------
     def update(self, instance, validated_data):
+        self.validate
         print("\n" + "="*80, flush=True)
         print("🔄 OOPurchaseSerializer.update() CALLED", flush=True)
         print("="*80 + "\n", flush=True)

@@ -140,4 +140,9 @@ urlpatterns = [
     ),
 
     path('consumable-items/',ConsumableStocReportAPIView.as_view(),name='consumable-items'),
+    path("api/consumable-items/",ConsumableItemAPIView.as_view(),name="consumable-items"),
+    path('consumable-items/',ConsumableStocReportAPIView.as_view(),name='consumable-items'),
+    # Monthly Consumption Report
+    path('monthly-consumption-report/',MonthlyConsumptionReportAPIView.as_view(),name='monthly-consumption-report'),
+    
 ]
